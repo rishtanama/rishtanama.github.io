@@ -407,10 +407,10 @@ async function refresh() {
   nav();
 }
 function nav() {
-  const h = location.hash.slice(1) || 'home';
+  const h = here();
   const links = S.user
-    ? [['browse', 'Browse'], ...(S.me ? [['interests', 'Interests']] : []), ['my', 'My profile'], ...(paidOn() ? [['membership', 'Unlock']] : []), ...(S.admin ? [['admin', 'Admin']] : []), ['rules', 'Rules'], ['logout', 'Sign out']]
-    : [['browse', 'Browse'], ['rules', 'Rules'], ['join', 'Sign in']];
+    ? [['browse', 'Browse'], ...(S.me ? [['interests', 'Interests']] : []), ['my', 'My profile'], ...(paidOn() ? [['membership', 'Unlock']] : []), ...(S.admin ? [['admin', 'Admin']] : []), ['logout', 'Sign out']]
+    : [['browse', 'Browse'], ['join', 'Sign in']];
   $('#nav').innerHTML = links.map(([k, l]) => `<a href="#${k}" class="${h === k ? 'on' : ''}">${l}</a>`).join('');
   const d = $('#demo');
   if (api.demo) {
@@ -423,7 +423,7 @@ $('#demo').addEventListener('click', async e => {
   if (q === 'reset') { await api.reset(); toast('Demo data reset'); }
   else if (q === 'new') await api.signOut();
   else await api.quick(q);
-  await refresh(); location.hash = q === 'admin' ? 'admin' : q === 'member' ? 'browse' : 'home'; route();
+  await refresh(); go(q === 'admin' ? 'admin' : q === 'member' ? 'browse' : 'home');
 });
 
 // ---------------------------------------------------------------- views
@@ -461,7 +461,7 @@ function vHome() {
   const n = esc(S.settings.site_name);
   const lastStep = paidOn()
     ? `Send an interest. When both families say yes, verified members can see the number and clear photo for ₹${esc(S.settings.price_inr)}, ${planText()}.`
-    : 'Send an interest to a profile you like. When both families say yes, verified members can see each other\'s number. <a href="#rules">Safety rules</a>';
+    : 'Send an interest to a profile you like. When both families say yes, verified members can see each other\'s number.';
   const ribbon = paidOn()
     ? `Free to join · Contact details open for ₹${esc(S.settings.price_inr)}, ${planText()}`
     : 'A free community platform · No fees, no hidden costs';
@@ -494,7 +494,7 @@ function vHome() {
 }
 
 function vJoin(mode = 'up') {
-  if (S.user) { location.hash = S.me ? 'browse' : 'create'; return; }
+  if (S.user) { go(S.me ? 'browse' : 'create'); return; }
   view.innerHTML = `<div class="narrow panel">
     <h2>${mode === 'up' ? 'Create a free account' : 'Sign in'}</h2>
     <form id="auth">
@@ -510,7 +510,7 @@ function vJoin(mode = 'up') {
   </div>`;
   $('#auth').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#auth button'); b.disabled = true; $('#a-err').textContent = '';
-    try { const em = $('#a-email').value, pw = $('#a-pass').value; mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); await refresh(); location.hash = S.me ? 'browse' : 'create'; }
+    try { const em = $('#a-email').value, pw = $('#a-pass').value; mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); await refresh(); go(S.me ? 'browse' : 'create'); }
     catch (err) { $('#a-err').textContent = err.message; b.disabled = false; }
   });
 }
@@ -532,7 +532,7 @@ function readForm() {
   return v;
 }
 function vCreate() {
-  if (!S.user) { location.hash = 'join'; return; }
+  if (!S.user) { go('join'); return; }
   const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact } : null);
   const vf = S.me?.verification;
   S.photo = null; S.card = null; S.selfie = null;
@@ -600,7 +600,7 @@ async function saveProfile(e) {
   PUB.forEach(k => pub[k] = v[k] || null); PRIV.forEach(k => priv[k] = v[k] || null);
   pub.birth_year = by; pub.height_cm = v.height_cm ? Number(v.height_cm) : null;
   const b = $('#pf-save'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
-  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); toast('Sent for approval'); location.hash = 'my'; }
+  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); toast('Sent for approval'); go('my'); }
   catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = 'Send for approval'; }
 }
 
@@ -737,8 +737,8 @@ function reportForm(p) {
   };
 }
 async function vInterests() {
-  if (!S.user) { location.hash = 'join'; return; }
-  if (!S.me) { location.hash = 'my'; return; }
+  if (!S.user) { go('join'); return; }
+  if (!S.me) { go('my'); return; }
   view.innerHTML = '<p class="loading">Loading…</p>';
   const all = await api.interests();
   const ids = [...new Set(all.map(x => x.from_id === S.me.id ? x.to_id : x.from_id))];
@@ -760,7 +760,7 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeS
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 async function vMy() {
-  if (!S.user) { location.hash = 'join'; return; }
+  if (!S.user) { go('join'); return; }
   const p = S.me;
   if (!p) { view.innerHTML = `<div class="narrow panel"><h2>No profile yet</h2><p>Add your biodata so families can find you, and so you can see theirs.</p><a class="btn gold" href="#create">Add your biodata</a></div>`; return; }
   const vf = p.verification;
@@ -783,7 +783,7 @@ async function vMy() {
   $('#del').onclick = async e => {
     const b = e.currentTarget;
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Press again to delete for good'; $('#del-q').textContent = 'This removes your details, photo and Aadhaar from the site.'; return; }
-    await api.deleteProfile(); await refresh(); toast('Profile deleted'); location.hash = 'home';
+    await api.deleteProfile(); await refresh(); toast('Profile deleted'); go('home');
   };
   const bl = await api.myBlocks();
   if (bl.length) {
@@ -794,7 +794,7 @@ async function vMy() {
 }
 
 async function vMembership() {
-  if (!S.user) { location.hash = 'join'; return; }
+  if (!S.user) { go('join'); return; }
   const st = S.settings;
   if (!paidOn()) { view.innerHTML = `<div class="narrow panel"><h2>Everything is free right now</h2><p>There are no charges. Once your profile is approved, send interests, and when both families say yes, verified members can see each other's number.</p><a class="btn gold" href="#browse">Browse profiles</a></div>`; return; }
   const pays = await api.myPayments();
@@ -916,7 +916,7 @@ function vPrivacy() {
   <p><b>Who sees what:</b> families who have added their own biodata see your details and a blurred photo. Your full name, phone numbers, date of birth and clear photo show only to a verified member whose interest you accept, or who accepts yours. The admin sees everything to check profiles and reports.</p>
   <p><b>Aadhaar (optional):</b> only for a verified badge. Please upload a masked Aadhaar, which shows only the last 4 digits. Only the admin can open it and the selfie, and both are deleted as soon as they are checked. We keep only the last 4 digits.</p>
   <p><b>Your control:</b> you can edit, hide or delete your profile at any time from "My profile", and block anyone. Deleting removes your details, photo and Aadhaar.</p>
-  <p><a href="#rules">Read the safety rules</a></p></div>`;
+  <p>The safety rules are on the <a href="#home">home page</a>.</p></div>`;
 }
 function rulesList() {
   const s = S.settings;
@@ -938,16 +938,30 @@ function vRules() {
 }
 
 // ---------------------------------------------------------------- router
+// Our own page switcher: the test version runs inside a frame where plain # links may not change the page,
+// so every in-site link is handled here instead.
+let CUR = (location.hash || '').slice(1) || 'home';
+const here = () => CUR;
+function go(h) {
+  CUR = String(h || 'home').replace(/^#/, '');
+  try { history.replaceState(null, '', '#' + CUR); } catch {}
+  route();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault(); go(a.getAttribute('href'));
+}, true);
 async function route() {
   closeSheet(); view.onclick = null;
-  const h = location.hash.slice(1) || 'home';
+  const h = here();
   nav(); scrollTo(0, 0);
   try {
-    if (h === 'logout') { await api.signOut(); await refresh(); location.hash = 'home'; return; }
+    if (h === 'logout') { await api.signOut(); await refresh(); go('home'); return; }
     ({ home: vHome, join: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules }[h] || vHome)();
   } catch (err) { view.innerHTML = `<p class="err">Something went wrong: ${esc(err.message)}</p>`; }
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'home'; if (h !== CUR) { CUR = h; route(); } });
 
 async function start(saved) {
   try { api = LIVE ? await makeLive() : makeDemo(); }

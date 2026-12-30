@@ -111,3 +111,9 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .rules-box summary .h::before{content:"▸ ";color:var(--gold)}
 .rules-box[open] summary .h::before{content:"▾ "}
 .rules-box .rules{margin-top:6px}
+@media(max-width:600px){
+  .top{position:static;padding:8px 12px;gap:4px}
+  .brand{font-size:24px}
+  .top nav{flex-wrap:nowrap;overflow-x:auto;width:100%;-webkit-overflow-scrolling:touch}
+  .top nav a{white-space:nowrap;padding:9px 12px}
+}
