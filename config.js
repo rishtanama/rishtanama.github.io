@@ -1,0 +1,8 @@
+// Site settings.
+// Leave SUPABASE_URL and SUPABASE_ANON_KEY empty to run the demo (data stays in this browser).
+// Fill both from Supabase > Project Settings > API to run the real site.
+window.SITE_CONFIG = {
+  SITE_NAME: "Rishtanama",
+  SUPABASE_URL: "https://zttbdlxhwdfdvmvfdecj.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_OmvitzUaXqY3vvD0S3rzqQ_ZmAnC5k3",
+};
