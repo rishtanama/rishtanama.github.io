@@ -84,6 +84,8 @@ create table if not exists public.profiles (
 
 -- For a project made before the college field existed:
 alter table public.profiles add column if not exists college text;
+-- Partner expectations (age range, height, marital status, education, places, community), used for the match percent.
+alter table public.profiles add column if not exists partner jsonb;
 
 create table if not exists public.contacts (
   profile_id uuid primary key references public.profiles(id) on delete cascade,
@@ -228,7 +230,8 @@ begin
     return new;
   end if;
   if public.has_contact_text(concat_ws(' ', new.display_name, new.community, new.education, new.college,
-       new.profession, new.income, new.city, new.state, new.native_place, new.family, new.about, new.preferences)) then
+       new.profession, new.income, new.city, new.state, new.native_place, new.family, new.about, new.preferences,
+       new.partner->>'places', new.partner->>'community')) then
     raise exception 'Please remove phone numbers, emails and links from your profile text.';
   end if;
   if tg_op = 'INSERT' then

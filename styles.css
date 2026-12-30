@@ -119,3 +119,7 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
   .top nav a{white-space:nowrap;padding:9px 12px}
 }
 .sheet[hidden],.demo[hidden],.toast[hidden],.top nav[hidden]{display:none}
+.match{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--gold-soft);color:var(--deep);margin-left:4px;vertical-align:1px}
+.match.hi{background:var(--mint);color:var(--deep)}
+.aadhaar-box{background:var(--card);border:2px solid var(--gold-soft);border-left:6px solid var(--green);border-radius:0;padding:14px 16px}
+.panel.sent{border-top:5px solid var(--green);margin-top:14px}

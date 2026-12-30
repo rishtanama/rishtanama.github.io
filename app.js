@@ -11,13 +11,13 @@ const HEIGHTS = Array.from({ length: 25 }, (_, i) => 54 + i).map(n => ({ v: Math
 const heightLabel = cm => { if (!cm) return ''; const n = Math.round(cm / 2.54); return `${inches(n)}`; };
 
 // ---------------------------------------------------------------- fields
-const PUB = ['created_for', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences'];
+const PUB = ['created_for', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'partner'];
 const PRIV = ['full_name', 'dob', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'];
 const FIELDS = [
   { sec: 'About the person' },
   { k: 'created_for', l: 'Profile is for', t: 'select', o: ['Self', 'Son', 'Daughter', 'Brother', 'Sister', 'Relative or friend'] },
   { k: 'full_name', l: 'Full name', req: 1, hint: 'Members see only the first name until both families say yes.' },
-  { k: 'gender', l: 'Looking for', t: 'select', req: 1, o: [['female', 'A groom (this is a bride)'], ['male', 'A bride (this is a groom)']] },
+  { k: 'gender', l: 'Looking for', t: 'select', req: 1, o: [['female', 'A groom'], ['male', 'A bride']] },
   { k: 'dob', l: 'Date of birth', t: 'date', hint: 'Kept private. Members see the age.' },
   { k: 'birth_year', l: 'Birth year', t: 'number', req: 1 },
   { k: 'height_cm', l: 'Height', t: 'height' },
@@ -35,7 +35,15 @@ const FIELDS = [
   { k: 'native_place', l: 'Native place' },
   { k: 'family', l: 'Family', t: 'area', wide: 1 },
   { k: 'about', l: 'About', t: 'area', wide: 1 },
-  { k: 'preferences', l: 'Looking for in a partner', t: 'area', wide: 1 },
+  { sec: 'Partner expectations (optional)', note: 'Fill in what matters to you. Browse then shows how well each profile matches, in percent.' },
+  { k: 'p_age_min', l: 'Partner age from', t: 'age', pk: 'age_min' },
+  { k: 'p_age_max', l: 'Partner age to', t: 'age', pk: 'age_max' },
+  { k: 'p_height_min', l: 'Partner height at least', t: 'height', pk: 'height_min' },
+  { k: 'p_marital', l: 'Marital status', t: 'select', pk: 'marital', o: [['never', 'Never married only'], ['any', 'Any is fine']] },
+  { k: 'p_education', l: 'Education', t: 'select', pk: 'education', o: [['grad', 'Graduate or above'], ['pg', 'Postgraduate or above'], ['any', 'Any is fine']] },
+  { k: 'p_places', l: 'Preferred cities or states', pk: 'places', hint: 'Separate with commas, for example: Delhi, Hyderabad, Maharashtra' },
+  { k: 'p_community', l: 'Preferred community or sect', pk: 'community' },
+  { k: 'preferences', l: 'Anything else you expect', t: 'area', wide: 1 },
   { sec: 'Contact (shown only after both families say yes)' },
   { k: 'phone', l: 'Phone', t: 'tel', req: 1 },
   { k: 'whatsapp', l: 'WhatsApp', t: 'tel' },
@@ -99,6 +107,16 @@ function sampleCard() {
 <text x="200" y="152" font-size="16" text-anchor="middle" fill="#5f6b5f" font-family="sans-serif">(demo only)</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+const PARTNER = [
+  { age_min: 25, age_max: 32, height_min: 168, marital: 'never', education: 'grad', places: 'Hyderabad, Telangana' },
+  { age_min: 25, age_max: 31, education: 'grad', places: 'Maharashtra' },
+  null,
+  { age_min: 24, age_max: 30, marital: 'never' },
+  { age_min: 22, age_max: 28, height_min: 155, marital: 'never', education: 'grad', places: 'Telangana, Maharashtra' },
+  { age_min: 23, age_max: 29, education: 'pg' },
+  null,
+  { age_min: 22, age_max: 28, places: 'Hyderabad' },
+];
 function seed() {
   const S = [
     ['Ayesha Khan', 'female', 1999, 160, 'Hyderabad', 'Telangana', 'M.Sc Chemistry', 'Teacher', 'Muslim', 330],
@@ -120,7 +138,7 @@ function seed() {
     db.profiles[id] = { id, status: i === 3 ? 'pending' : 'approved', created_for: g === 'female' ? 'Daughter' : 'Son', display_name: n.split(' ')[0], gender: g,
       birth_year: y, height_cm: h, marital_status: 'Never married', religion: rel, community: '', education: edu, college: COL[i], profession: job, income: '',
       city, state: st, native_place: city, family: 'Father in business, mother homemaker, one younger sibling.', about: 'Sample profile for the demo.',
-      preferences: 'Educated, family-minded partner.', has_photo: true, verified: [0, 4, 5, 6].includes(i), consent_at: new Date().toISOString(), admin_note: null, created_at: new Date(Date.now() - i * 864e5).toISOString() };
+      preferences: 'Educated, family-minded partner.', partner: PARTNER[i], has_photo: true, verified: [0, 4, 5, 6].includes(i), consent_at: new Date().toISOString(), admin_note: null, created_at: new Date(Date.now() - i * 864e5).toISOString() };
     db.contacts[id] = { profile_id: id, full_name: n, dob: `${y}-0${(i % 9) + 1}-1${i}`, phone: `+91 90000 0000${i}`, whatsapp: `+91 90000 0000${i}`, email: '', guardian_name: 'Sample parent', guardian_phone: `+91 80000 0000${i}` };
     db.photos[id] = { clear: avatar(g, hue, false), blur: avatar(g, hue, true) };
   });
@@ -133,7 +151,7 @@ function seed() {
   return db;
 }
 function makeDemo() {
-  const KEY = 'mm-demo-v9';
+  const KEY = 'mm-demo-v10';
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { }
   if (!db) db = seed();
@@ -516,11 +534,12 @@ function vJoin(mode = 'up') {
 }
 
 function fieldHtml(f, v) {
-  if (f.sec) return `<div class="sec">${f.sec}</div>`;
+  if (f.sec) return `<div class="sec">${f.sec}</div>${f.note ? `<p class="hint wide" style="margin-top:-6px">${f.note}</p>` : ''}`;
   const id = 'f-' + f.k, req = f.req ? ' required' : '', val = esc(v ?? '');
   let input;
   if (f.t === 'select') input = `<select id="${id}"${req}><option value="">Choose</option>${f.o.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(ov)}"${String(v ?? '') === ov ? ' selected' : ''}>${esc(ol)}</option>`; }).join('')}</select>`;
   else if (f.t === 'height') { const near = v ? HEIGHTS.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a).v : ''; input = `<select id="${id}"><option value="">Choose</option>${HEIGHTS.map(h => `<option value="${h.v}"${h.v === near ? ' selected' : ''}>${h.l}</option>`).join('')}</select>`; }
+  else if (f.t === 'age') input = `<input id="${id}" type="number" inputmode="numeric" min="18" max="70" value="${val}">`;
   else if (f.t === 'area') input = `<textarea id="${id}"${req}>${val}</textarea>`;
   else if (f.t === 'college') input = `<input id="${id}" list="college-list" value="${val}" autocomplete="off"><datalist id="college-list">${COLLEGES.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
   else input = `<input id="${id}" type="${f.t || 'text'}"${f.t === 'number' ? ' inputmode="numeric" min="1950" max="' + (YEAR - 18) + '"' : ''} value="${val}"${req}>`;
@@ -534,6 +553,7 @@ function readForm() {
 function vCreate() {
   if (!S.user) { go('join'); return; }
   const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact } : null);
+  if (cur && cur.partner && !S.draft) FIELDS.filter(f => f.pk).forEach(f => { if (cur.partner[f.pk] != null) cur[f.k] = cur.partner[f.pk]; });
   const vf = S.me?.verification;
   S.photo = null; S.card = null; S.selfie = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
@@ -545,14 +565,15 @@ function vCreate() {
       <div class="wide"><label for="f-photo">Profile photo ${S.me?.has_photo ? '(leave empty to keep the current one)' : ''}</label>
         <input id="f-photo" type="file" accept="image/*"><p class="hint">${paidOn() ? 'Families see it blurred until they unlock.' : 'Families see it blurred until their own profile is approved.'}</p>
         <div class="thumbs" id="photo-prev" style="justify-content:flex-start">${S.me?.photo ? `<img src="${esc(S.me.photo)}" alt="Current photo">` : ''}</div></div>
-      <div class="sec">Verified badge (optional)</div>
-      <div class="wide">
+      <div class="sec">Aadhaar verified badge (optional)</div>
+      <div class="wide aadhaar-box">
         ${S.me?.verified ? '<p><span class="badge approved">Aadhaar verified</span> Your Aadhaar was checked. Nothing more is needed.</p>' : vf?.has_file ? '<p class="hint">Your Aadhaar is with the admin for checking. You can send it again below if needed.</p>' : ''}
-        <p class="hint">Get a verified badge on your profile. Upload a <b>masked Aadhaar</b> (it shows only the last 4 digits; download it free from the myAadhaar website) and a selfie. Only the admin sees them, and both are deleted as soon as they are checked.</p>
+        <h3 style="margin:0 0 6px">Upload your Aadhaar card</h3>
+        <p>Add a photo of your Aadhaar card and a selfie to get the Aadhaar verified badge. Only verified members can see phone numbers.</p>
+        <p class="hint"><b>Tip:</b> a masked Aadhaar is better, because it hides all but the last 4 digits. You can download it free from the myAadhaar website. A normal Aadhaar card is also fine.</p>
+        <p class="hint">Only the admin sees these pictures, and both are deleted as soon as they are checked.</p>
         <div class="form" style="margin-top:8px">
-          <div><label for="v-last4">Last 4 digits of Aadhaar</label><input id="v-last4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" value="${esc(vf?.aadhaar_last4 || '')}"></div>
-          <div></div>
-          <div><label for="v-card">Masked Aadhaar (photo or screenshot)</label><input id="v-card" type="file" accept="image/*"></div>
+          <div><label for="v-card">Aadhaar card (photo or screenshot)</label><input id="v-card" type="file" accept="image/*"></div>
           <div><label for="v-selfie">Selfie of the person</label><input id="v-selfie" type="file" accept="image/*"></div>
         </div>
         <label class="check"><input type="checkbox" id="v-ok"> I agree the admin may see this card and selfie only to verify the profile.</label>
@@ -560,7 +581,6 @@ function vCreate() {
       <div class="sec">Consent</div>
       <div class="wide">
         <label class="check"><input type="checkbox" id="c1"> The person in this profile agrees to be listed on this site.</label>
-        <label class="check"><input type="checkbox" id="c2"> I understand families who have added their biodata can see these details and a blurred photo, and approved members${paidOn() ? ' who unlock' : ''} can see the phone numbers and clear photo.</label>
         <label class="check"><input type="checkbox" id="c3"> The bride is at least 18 and the groom at least 21.</label>
       </div>
       <p class="err wide" id="pf-err"></p>
@@ -582,16 +602,15 @@ async function saveProfile(e) {
   if (miss.length) { err.textContent = 'Please fill: ' + miss.join(', '); return; }
   const by = Number(v.birth_year);
   if (!(by > 1940 && by <= YEAR - 18)) { err.textContent = 'Please check the birth year.'; return; }
+  if (v.p_age_min && v.p_age_max && +v.p_age_min > +v.p_age_max) { err.textContent = 'Please check the partner age range.'; return; }
   const leaks = contactInText(v);
   if (leaks.length) { err.textContent = `Please remove phone numbers, emails and links from: ${leaks.join(', ')}. Families see contact details only after both sides accept an interest.`; return; }
-  if (!$('#c1').checked || !$('#c2').checked || !$('#c3').checked) { err.textContent = 'Please tick the three consent boxes.'; return; }
+  if (!$('#c1').checked || !$('#c3').checked) { err.textContent = 'Please tick both consent boxes.'; return; }
   let aadhaar = null;
-  const last4 = $('#v-last4').value.trim();
   if (S.card || S.selfie) {
-    if (!(S.card && S.selfie)) { err.textContent = 'For the verified badge, add both the masked Aadhaar and a selfie, or remove both.'; return; }
-    if (!/^[0-9]{4}$/.test(last4)) { err.textContent = 'Please enter the last 4 digits of the Aadhaar.'; return; }
+    if (!(S.card && S.selfie)) { err.textContent = 'For the verified badge, add both the Aadhaar card and a selfie, or remove both.'; return; }
     if (!$('#v-ok').checked) { err.textContent = 'Please tick the box to let the admin see the Aadhaar.'; return; }
-    aadhaar = { last4, card: S.card, selfie: S.selfie };
+    aadhaar = { last4: null, card: S.card, selfie: S.selfie };
   }
   if (!S.photo && !S.me?.has_photo && !err.dataset.warned) {
     err.dataset.warned = '1'; err.textContent = 'No photo added. Profiles with a photo get more replies. Press Send again to continue without one.'; return;
@@ -599,20 +618,50 @@ async function saveProfile(e) {
   const pub = {}, priv = {};
   PUB.forEach(k => pub[k] = v[k] || null); PRIV.forEach(k => priv[k] = v[k] || null);
   pub.birth_year = by; pub.height_cm = v.height_cm ? Number(v.height_cm) : null;
+  const partner = {};
+  FIELDS.filter(f => f.pk).forEach(f => { const x = v[f.k]; if (x) partner[f.pk] = ['age', 'height'].includes(f.t) ? Number(x) : x; });
+  pub.partner = Object.keys(partner).length ? partner : null;
   const b = $('#pf-save'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
-  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); toast('Sent for approval'); go('my'); }
+  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); S.justSent = true; toast('Sent for approval'); go('my'); }
   catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = 'Send for approval'; }
 }
 
 // Stops phone numbers, emails and links being typed into the public boxes
 const CONTACT_RE = /(\d[\s\-().+]*){7,}|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|wa\.me|t\.me|instagram\.com|\binsta(gram)?\s*(id|:)|\bfb\.com/i;
-const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences'];
+const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'p_places', 'p_community'];
 function contactInText(v) { return PUB_TEXT.filter(k => v[k] && CONTACT_RE.test(String(v[k]))).map(k => LABEL[k] || k); }
+// How well profile p fits my partner expectations, as a percent (null if I set none)
+const PG_RE = /\b(m\.?\s?(sc|a|com|tech|ba|ca|ed|pharm|phil|s|d)|mba|mca|md|ms|phd|ph\.?d|llm|mds|post\s?grad)/i;
+const GRAD_RE = /\b(b\.?\s?(sc|a|com|tech|e|ed|pharm|ba|ca|ds|ams|ums|hms)|mbbs|bds|llb|grad|degree|alim|engineer)/i;
+function eduLevel(t) { t = String(t || ''); return PG_RE.test(t) ? 2 : GRAD_RE.test(t) ? 1 : 0; }
+function matchPct(p, me = S.me) {
+  const w = me?.partner; if (!w) return null;
+  let have = 0, got = 0; const a = ageOf(p);
+  const add = (ok, wt = 1) => { have += wt; if (ok) got += wt; };
+  if (w.age_min || w.age_max) add(!!a && (!w.age_min || a >= w.age_min) && (!w.age_max || a <= w.age_max), 2);
+  if (w.height_min) add(!!p.height_cm && p.height_cm >= w.height_min - 2);
+  if (w.marital === 'never') add(p.marital_status === 'Never married');
+  if (w.education && w.education !== 'any') add(eduLevel(p.education) >= (w.education === 'pg' ? 2 : 1), 1.5);
+  if (w.places) { const pl = w.places.split(',').map(x => x.trim().toLowerCase()).filter(Boolean); if (pl.length) add(pl.some(x => [p.city, p.state, p.native_place].join(' ').toLowerCase().includes(x)), 1.5); }
+  if (w.community) add(String(p.community || '').toLowerCase().includes(w.community.trim().toLowerCase()));
+  return have ? Math.round(got / have * 100) : null;
+}
+// Keyword search: every word must appear somewhere, ignoring case, dots and spaces (so "btech" finds "B.Tech")
+const norm = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, '');
+function searchHay(p) {
+  return norm([p.display_name, p.gender === 'female' ? 'bride' : p.gender === 'male' ? 'groom' : '', ageOf(p), heightLabel(p.height_cm), p.marital_status, p.religion, p.community,
+    p.education, p.college, p.profession, p.income, p.city, p.state, p.native_place, p.family, p.about, p.preferences].join(' | '));
+}
+function matchesQuery(p, q) {
+  const words = String(q || '').toLowerCase().split(/[\s,]+/).map(norm).filter(Boolean);
+  if (!words.length) return true;
+  const hay = searchHay(p); return words.every(x => hay.includes(x));
+}
 function cardHtml(p) {
   const a = ageOf(p);
   return `<button class="card" data-id="${esc(p.id)}">
     ${p.blurred ? `<img class="ph" src="${esc(p.blurred)}" alt="Blurred photo of ${esc(p.display_name)}" loading="lazy">` : `<span class="ph"></span>`}
-    <span class="tx"><span class="nm">${esc(p.display_name)}${a ? `, ${a}` : ''}</span>${tick(p)}<br>
+    <span class="tx"><span class="nm">${esc(p.display_name)}${a ? `, ${a}` : ''}</span>${tick(p)}${p.match != null ? ` <span class="match${p.match >= 75 ? ' hi' : ''}">${p.match}% match</span>` : ''}<br>
     <span class="mt">${esc([heightLabel(p.height_cm), p.city].filter(Boolean).join(' · '))}</span><br>
     <span class="mt">${esc([p.profession, p.education].filter(Boolean).join(' · '))}</span>${p.college ? `<br><span class="mt">${esc(p.college)}</span>` : ''}</span></button>`;
 }
@@ -643,15 +692,17 @@ async function vBrowse() {
       <div><label for="fl-g">Show</label><select id="fl-g"><option value="">Everyone</option><option value="female">Brides</option><option value="male">Grooms</option></select></div>
       <div><label for="fl-a1">Age from</label><input id="fl-a1" type="number" inputmode="numeric" value="${esc(F.a1 || '')}"></div>
       <div><label for="fl-a2">Age to</label><input id="fl-a2" type="number" inputmode="numeric" value="${esc(F.a2 || '')}"></div>
-      <div><label for="fl-q">City, job, degree</label><input id="fl-q" type="search" value="${esc(F.q || '')}"></div>
+      <div><label for="fl-q">Search</label><input id="fl-q" type="search" placeholder="City, degree, job, college…" value="${esc(F.q || '')}"></div>
       <label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-v"${F.v ? ' checked' : ''}> Aadhaar verified only</label>
+      ${S.me?.partner ? `<label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-m"${F.m ? ' checked' : ''}> Match my preferences</label>` : `<p class="hint" style="margin:0 0 10px"><a href="#create">Set your partner preferences</a> to see a match % on each profile.</p>`}
     </div>
     <p class="hint" id="count"></p><div class="grid" id="cards"></div>`;
   $('#fl-g').value = F.g;
   const draw = () => {
-    F.g = $('#fl-g').value; F.a1 = $('#fl-a1').value; F.a2 = $('#fl-a2').value; F.q = $('#fl-q').value.trim().toLowerCase(); F.v = $('#fl-v').checked;
-    const list = all.filter(p => (!F.g || p.gender === F.g) && (!F.v || p.verified) && (!F.a1 || ageOf(p) >= +F.a1) && (!F.a2 || ageOf(p) <= +F.a2)
-      && (!F.q || [p.city, p.state, p.native_place, p.profession, p.education, p.college, p.religion, p.community].join(' ').toLowerCase().includes(F.q)));
+    F.g = $('#fl-g').value; F.a1 = $('#fl-a1').value; F.a2 = $('#fl-a2').value; F.q = $('#fl-q').value.trim(); F.v = $('#fl-v').checked; F.m = !!$('#fl-m')?.checked;
+    all.forEach(p => { p.match = matchPct(p); });
+    let list = all.filter(p => (!F.g || p.gender === F.g) && (!F.v || p.verified) && (!F.a1 || ageOf(p) >= +F.a1) && (!F.a2 || ageOf(p) <= +F.a2) && matchesQuery(p, F.q));
+    if (F.m) list = list.filter(p => (p.match ?? 0) >= 50).sort((x, y) => (y.match ?? 0) - (x.match ?? 0));
     $('#count').textContent = `${list.length} profile${list.length === 1 ? '' : 's'}`;
     $('#cards').innerHTML = list.map(cardHtml).join('') || '<p>No profiles match. Try fewer filters.</p>';
   };
@@ -665,12 +716,25 @@ function detailRows(p, keys) {
     return v ? `<dt>${esc(k === 'gender' ? 'Profile of' : LABEL[k] || k)}</dt><dd>${esc(v)}</dd>` : '';
   }).join('');
 }
+function partnerRows(p) {
+  const w = p.partner || {}, rows = [];
+  if (w.age_min || w.age_max) rows.push(['Age', `${w.age_min || 18} to ${w.age_max || 'any'}`]);
+  if (w.height_min) rows.push(['Height at least', heightLabel(w.height_min)]);
+  if (w.marital === 'never') rows.push(['Marital status', 'Never married']);
+  if (w.education && w.education !== 'any') rows.push(['Education', w.education === 'pg' ? 'Postgraduate or above' : 'Graduate or above']);
+  if (w.places) rows.push(['Cities or states', w.places]);
+  if (w.community) rows.push(['Community', w.community]);
+  if (p.preferences) rows.push(['Also expects', p.preferences]);
+  return rows.length ? `<h3 style="margin:14px 0 6px">Partner expectations</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+}
 async function openProfile(p) {
   if (!p) return;
   const body = $('#sheet-body');
   body.innerHTML = `<div class="det"><div><img id="det-ph" src="${esc(p.blurred || '')}" alt="Photo of ${esc(p.display_name)}"></div><div>
     <h2 id="sheet-title">${esc(p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}${tick(p)}</h2>
-    <dl>${detailRows(p, ['gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'created_for'])}</dl>
+    ${p.match != null ? `<p><span class="match${p.match >= 75 ? ' hi' : ''}">${p.match}% match with your preferences</span></p>` : ''}
+    <dl>${detailRows(p, ['gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'created_for'])}</dl>
+    ${partnerRows(p)}
     <div class="lock" id="det-c"><span class="spin"></span></div>
     ${S.admin ? '' : `<div class="row" style="margin-top:12px"><button class="small ghost" id="det-rep">Report profile</button><button class="small ghost" id="det-blk">Block</button></div>`}
   </div></div>`;
@@ -761,7 +825,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 async function vMy() {
   if (!S.user) { go('join'); return; }
-  const p = S.me;
+  const p = S.me; const sent = S.justSent; S.justSent = false;
   if (!p) { view.innerHTML = `<div class="narrow panel"><h2>No profile yet</h2><p>Add your biodata so families can find you, and so you can see theirs.</p><a class="btn gold" href="#create">Add your biodata</a></div>`; return; }
   const vf = p.verification;
   const verifLine = p.verified ? '<span class="badge approved">Aadhaar verified</span>'
@@ -770,7 +834,8 @@ async function vMy() {
   view.innerHTML = `<div class="narrow" style="max-width:820px">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">Your profile</h2><span class="badge ${esc(p.status)}">${esc(statusText[p.status] || p.status)}</span></div>
     ${p.status === 'rejected' && p.admin_note ? `<div class="note"><b>Note from the admin:</b> ${esc(p.admin_note)}</div>` : ''}
-    ${p.status === 'pending' ? '<p class="hint">Your profile shows to families once it is approved.</p>' : ''}
+    ${sent ? `<div class="panel sent"><h3 style="margin:0 0 6px">Thank you, your biodata is sent</h3><p>The admin will check it. Your profile shows to families once it is approved, and the status above changes to "Approved and visible".</p><p>Meanwhile you can browse profiles. Add an Aadhaar card any time from Edit profile for the verified badge.</p><a class="btn gold" href="#browse">Browse profiles</a></div>` : ''}
+    ${p.status === 'pending' && !sent ? '<p class="hint">Your profile shows to families once it is approved.</p>' : ''}
     <div class="panel det" style="margin-top:14px"><div><img src="${esc(p.photo || '')}" alt="Your photo"></div><div>
       <h3>${esc(p.contact.full_name || p.display_name)}</h3><dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'height_cm', 'city', 'education', 'college', 'profession', 'phone', 'whatsapp'])}</dl>
       <p class="hint" style="margin-top:10px">${verifLine}</p></div></div>
@@ -856,7 +921,7 @@ async function vAdmin() {
   } else if (S.tab === 'verify') {
     box.innerHTML = toVerify.length ? `<p class="hint">Check that the selfie matches the profile photo, the name and photo on the masked Aadhaar match the person, and the last 4 digits match. Both pictures are deleted when you decide.</p>
       <div class="list">${toVerify.map(p => `<div class="panel" style="margin:0">
-        <div class="row" style="justify-content:space-between"><b>${esc(p.contact.full_name || p.display_name)}</b><span>Last 4 digits typed: <b>${esc(p.verification.aadhaar_last4 || '')}</b></span></div>
+        <div class="row" style="justify-content:space-between"><b>${esc(p.contact.full_name || p.display_name)}</b>${p.verification.aadhaar_last4 ? `<span>Last 4 digits typed: <b>${esc(p.verification.aadhaar_last4)}</b></span>` : ''}</div>
         <div class="thumbs" style="justify-content:flex-start">${p.photo ? `<img src="${esc(p.photo)}" alt="Profile photo">` : ''}${p.selfie ? `<img src="${esc(p.selfie)}" alt="Selfie">` : ''}${p.card ? `<img src="${esc(p.card)}" alt="Masked Aadhaar" style="height:160px">` : ''}</div>
         <div class="row" style="margin-top:10px"><button class="small" data-ver="${esc(p.id)}">Matches: mark verified</button><button class="small danger" data-unver="${esc(p.id)}">Doesn't match</button></div></div>`).join('')}</div>` : '<p>No Aadhaar to check.</p>';
   } else if (S.tab === 'pay') {
