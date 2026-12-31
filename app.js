@@ -140,7 +140,7 @@ function seed() {
     { id: 'i2', from_id: 's1', to_id: 'member', status: 'pending', created_at: t() });
   db.reports.push({ id: 'r1', reporter: 's5', target: 's7', reason: 'Asked for money on WhatsApp (sample report)', status: 'open', created_at: t() });
   db.verif.s3 = { profile_id: 's3', aadhaar_last4: '4821', has_file: true, submitted_at: new Date().toISOString() };
-  db.cards.s3 = { card: sampleCard(), selfie: avatar('female', 3, false) };
+  db.cards.s3 = { card: sampleCard() };
   return db;
 }
 function makeDemo() {
@@ -189,7 +189,7 @@ function makeDemo() {
         has_photo: !!db.photos[id], verified: old?.verified || false, consent_at: new Date().toISOString(), admin_note: old?.admin_note || null, created_at: old?.created_at || new Date().toISOString() };
       db.contacts[id] = { ...priv, profile_id: id };
       if (aadhaar) {
-        db.cards[id] = { card: await blobToUrl(aadhaar.card), selfie: await blobToUrl(aadhaar.selfie) };
+        db.cards[id] = { card: await blobToUrl(aadhaar.card) };
         db.verif[id] = { profile_id: id, aadhaar_last4: aadhaar.last4, has_file: true, submitted_at: new Date().toISOString() };
       }
       save();
@@ -240,7 +240,7 @@ function makeDemo() {
     admin: {
       async profiles() {
         return Object.values(db.profiles).map(p => ({ ...p, contact: db.contacts[p.id] || {}, photo: db.photos[p.id]?.clear || null,
-          verification: db.verif[p.id] || null, card: db.cards[p.id]?.card || null, selfie: db.cards[p.id]?.selfie || null }))
+          verification: db.verif[p.id] || null, card: db.cards[p.id]?.card || null }))
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
       },
       async setStatus(id, status, note) { if (!admin()) throw Error('Admins only.'); Object.assign(db.profiles[id], { status, admin_note: note || null }); save(); },
@@ -312,7 +312,7 @@ async function makeLive() {
       ok(await sb.from('profiles').upsert({ ...pub, id, display_name: priv.full_name.trim().split(/\s+/)[0], has_photo: !!photo || !!old?.has_photo, consent_at: new Date().toISOString() }));
       ok(await sb.from('contacts').upsert({ ...priv, profile_id: id }));
       if (aadhaar) {
-        await put('aadhaar', `${id}/card.jpg`, aadhaar.card); await put('aadhaar', `${id}/selfie.jpg`, aadhaar.selfie);
+        await put('aadhaar', `${id}/card.jpg`, aadhaar.card);
         ok(await sb.from('verifications').upsert({ profile_id: id, aadhaar_last4: aadhaar.last4, has_file: true, submitted_at: new Date().toISOString() }));
       }
     },
@@ -363,8 +363,8 @@ async function makeLive() {
         const vs = ok(await sb.from('verifications').select('*')); const vm = Object.fromEntries(vs.map(v => [v.profile_id, v]));
         const urls = await signedMap('photos-clear', rows.filter(r => r.has_photo).map(r => r.id));
         const withCard = vs.filter(v => v.has_file).map(v => v.profile_id);
-        const cards = await signedMap('aadhaar', withCard, 'card.jpg'), selfies = await signedMap('aadhaar', withCard, 'selfie.jpg');
-        return rows.map(r => ({ ...r, contact: cm[r.id] || {}, photo: urls[r.id] || null, verification: vm[r.id] || null, card: cards[r.id] || null, selfie: selfies[r.id] || null }));
+        const cards = await signedMap('aadhaar', withCard, 'card.jpg');
+        return rows.map(r => ({ ...r, contact: cm[r.id] || {}, photo: urls[r.id] || null, verification: vm[r.id] || null, card: cards[r.id] || null }));
       },
       async setStatus(id, status, note) { ok(await sb.from('profiles').update({ status, admin_note: note || null }).eq('id', id)); },
       async setVerified(id, yes) {
@@ -498,7 +498,7 @@ function vHome() {
   <h2>How it works</h2>
   <div class="steps">
     <div class="step"><b>1</b><h3>Fill in the biodata</h3><p>A short form with the usual biodata details and a photo. Add Aadhaar if you want a verified badge.</p></div>
-    <div class="step"><b>2</b><h3>Get Aadhaar verified</h3><p>Add a masked Aadhaar and a selfie for the free Aadhaar verified badge. Only verified members can see phone numbers.</p></div>
+    <div class="step"><b>2</b><h3>Get Aadhaar verified</h3><p>Upload your Aadhaar card for the free Aadhaar verified badge. Only verified members can see phone numbers.</p></div>
     <div class="step"><b>3</b><h3>Send interest, then talk</h3><p>${lastStep}</p></div>
   </div>
   <p class="hint">${n} is an independent community platform and is not affiliated with any university.</p>`;
@@ -547,7 +547,7 @@ function vCreate() {
   if (!S.user) { go('join'); return; }
   const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact } : null);
   const vf = S.me?.verification;
-  S.photo = null; S.card = null; S.selfie = null;
+  S.photo = null; S.card = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
     <h2>${S.me ? 'Edit your profile' : 'Add your biodata'}</h2>
     <p class="hint">Fields with * are needed. Everything else helps families decide.</p>
@@ -561,14 +561,13 @@ function vCreate() {
       <div class="wide aadhaar-box">
         ${S.me?.verified ? '<p><span class="badge approved">Aadhaar verified</span> Your Aadhaar was checked. Nothing more is needed.</p>' : vf?.has_file ? '<p class="hint">Your Aadhaar is with the admin for checking. You can send it again below if needed.</p>' : ''}
         <h3 style="margin:0 0 6px">Upload your Aadhaar card</h3>
-        <p>Add a photo of your Aadhaar card and a selfie to get the Aadhaar verified badge. Only verified members can see phone numbers.</p>
+        <p>Add a photo of your Aadhaar card to get the Aadhaar verified badge. Only verified members can see phone numbers.</p>
         <p class="hint"><b>Tip:</b> a masked Aadhaar is better, because it hides all but the last 4 digits. You can download it free from the myAadhaar website. A normal Aadhaar card is also fine.</p>
-        <p class="hint">Only the admin sees these pictures, and both are deleted as soon as they are checked.</p>
+        <p class="hint">Only the admin sees it, and it is deleted as soon as it is checked.</p>
         <div class="form" style="margin-top:8px">
           <div><label for="v-card">Aadhaar card (photo or screenshot)</label><input id="v-card" type="file" accept="image/*"></div>
-          <div><label for="v-selfie">Selfie of the person</label><input id="v-selfie" type="file" accept="image/*"></div>
         </div>
-        <label class="check"><input type="checkbox" id="v-ok"> I agree the admin may see this card and selfie only to verify the profile.</label>
+        <label class="check"><input type="checkbox" id="v-ok"> I agree the admin may see this card only to verify the profile.</label>
       </div>
       <div class="sec">Consent</div>
       <div class="wide">
@@ -584,7 +583,6 @@ function vCreate() {
     S.photo = pair; $('#photo-prev').innerHTML = `<img src="${await blobToUrl(pair.clear)}" alt="Clear photo"><img src="${await blobToUrl(pair.blur)}" alt="Blurred photo members see">`; };
   const shrink = async (f, key) => { if (!f) { S[key] = null; return; } try { S[key] = await scaled(await loadImg(f), 1400, 0.85); } catch { S[key] = null; toast('That picture could not be opened.'); } };
   $('#v-card').onchange = e => shrink(e.target.files[0], 'card');
-  $('#v-selfie').onchange = e => shrink(e.target.files[0], 'selfie');
   $('#pf').addEventListener('submit', saveProfile);
 }
 async function saveProfile(e) {
@@ -598,10 +596,9 @@ async function saveProfile(e) {
   if (leaks.length) { err.textContent = `Please remove phone numbers, emails and links from: ${leaks.join(', ')}. Families see contact details only after both sides accept an interest.`; return; }
   if (!$('#c1').checked || !$('#c3').checked) { err.textContent = 'Please tick both consent boxes.'; return; }
   let aadhaar = null;
-  if (S.card || S.selfie) {
-    if (!(S.card && S.selfie)) { err.textContent = 'For the verified badge, add both the Aadhaar card and a selfie, or remove both.'; return; }
+  if (S.card) {
     if (!$('#v-ok').checked) { err.textContent = 'Please tick the box to let the admin see the Aadhaar.'; return; }
-    aadhaar = { last4: null, card: S.card, selfie: S.selfie };
+    aadhaar = { last4: null, card: S.card };
   }
   if (!S.photo && !S.me?.has_photo && !err.dataset.warned) {
     err.dataset.warned = '1'; err.textContent = 'No photo added. Profiles with a photo get more replies. Press Send again to continue without one.'; return;
@@ -611,7 +608,7 @@ async function saveProfile(e) {
   pub.birth_year = by; pub.height_cm = v.height_cm ? Number(v.height_cm) : null;
   pub.partner = null;
   const b = $('#pf-save'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
-  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); S.justSent = true; toast('Sent for approval'); go('my'); }
+  try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = null; S.draft = null; await refresh(); S.justSent = true; toast('Sent for approval'); go('my'); }
   catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = 'Send for approval'; }
 }
 
@@ -887,9 +884,8 @@ async function vAdmin() {
   const [profiles, pays, paidCount, reps, views] = await Promise.all([api.admin.profiles(), api.admin.payments(), api.admin.paidCount(), api.admin.reports(), api.admin.views()]);
   const openReps = reps.filter(r => r.status === 'open');
   const pend = profiles.filter(p => p.status === 'pending'), pendPay = pays.filter(p => p.status === 'pending');
-  const toVerify = profiles.filter(p => p.verification?.has_file && !p.verified);
   const income = pays.filter(p => p.status === 'confirmed').reduce((a, p) => a + (p.amount_inr || 0), 0);
-  const tabs = [['review', `Profiles to check (${pend.length})`], ['verify', `Aadhaar to check (${toVerify.length})`], ...(paidOn() || pays.length ? [['pay', `Payments (${pendPay.length})`]] : []), ['reports', `Reports (${openReps.length})`], ['log', 'Number log'], ['all', `All profiles (${profiles.length})`], ['set', 'Settings']];
+  const tabs = [['review', `Profiles to check (${pend.length})`], ...(paidOn() || pays.length ? [['pay', `Payments (${pendPay.length})`]] : []), ['reports', `Reports (${openReps.length})`], ['log', 'Number log'], ['all', `All profiles (${profiles.length})`], ['set', 'Settings']];
   view.innerHTML = `<h2>Admin</h2>
     <div class="stats">
       <div class="stat"><b>${profiles.filter(p => p.status === 'approved').length}</b>approved profiles</div>
@@ -908,13 +904,14 @@ async function vAdmin() {
       ${p.verification?.has_file && !p.verified ? '<p class="hint">Aadhaar sent for the verified badge.</p>' : ''}
       ${actions ? `<div class="row" style="margin-top:8px">${actions(p)}</div>` : ''}</div></div>`;
   if (S.tab === 'review') {
-    box.innerHTML = pend.length ? `<div class="list">${pend.map(p => profItem(p, q => `<button class="small" data-ok="${esc(q.id)}">Approve</button><input id="n-${esc(q.id)}" placeholder="Reason if not approving" style="flex:1 1 160px;padding:8px"><button class="small danger" data-no="${esc(q.id)}">Don't approve</button>`)).join('')}</div>` : '<p>Nothing to check right now.</p>';
-  } else if (S.tab === 'verify') {
-    box.innerHTML = toVerify.length ? `<p class="hint">Check that the selfie matches the profile photo, the name and photo on the masked Aadhaar match the person, and the last 4 digits match. Both pictures are deleted when you decide.</p>
-      <div class="list">${toVerify.map(p => `<div class="panel" style="margin:0">
-        <div class="row" style="justify-content:space-between"><b>${esc(p.contact.full_name || p.display_name)}</b>${p.verification.aadhaar_last4 ? `<span>Last 4 digits typed: <b>${esc(p.verification.aadhaar_last4)}</b></span>` : ''}</div>
-        <div class="thumbs" style="justify-content:flex-start">${p.photo ? `<img src="${esc(p.photo)}" alt="Profile photo">` : ''}${p.selfie ? `<img src="${esc(p.selfie)}" alt="Selfie">` : ''}${p.card ? `<img src="${esc(p.card)}" alt="Masked Aadhaar" style="height:160px">` : ''}</div>
-        <div class="row" style="margin-top:10px"><button class="small" data-ver="${esc(p.id)}">Matches: mark verified</button><button class="small danger" data-unver="${esc(p.id)}">Doesn't match</button></div></div>`).join('')}</div>` : '<p>No Aadhaar to check.</p>';
+    box.innerHTML = pend.length ? `<p class="hint">Tap a profile to open it. If an Aadhaar card was uploaded, check that its name and photo match the profile. Accept approves the profile and gives the Aadhaar verified badge. The Aadhaar picture is deleted either way.</p>
+      <div class="list">${pend.map(p => `<details class="rev panel" style="margin:0">
+        <summary><span class="row" style="justify-content:space-between;width:100%"><b>${esc(p.contact.full_name || p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}</b><span class="hint">${p.card ? 'Aadhaar uploaded' : 'No Aadhaar'} · tap to open</span></span></summary>
+        <div class="det" style="margin-top:10px"><div>${p.photo ? `<img src="${esc(p.photo)}" alt="Profile photo">` : ''}</div><div>
+          <dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'dob', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'created_for', 'full_name', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'])}</dl></div></div>
+        ${p.card ? `<h3 style="margin:14px 0 6px">Aadhaar card</h3><img class="aadhaar-img" src="${esc(p.card)}" alt="Uploaded Aadhaar card">${p.verification?.aadhaar_last4 ? `<p class="hint">Last 4 digits typed: ${esc(p.verification.aadhaar_last4)}</p>` : ''}` : '<p class="hint" style="margin-top:12px">No Aadhaar uploaded, so Accept approves the profile without the badge.</p>'}
+        <div class="row" style="margin-top:12px"><button class="small" data-acc="${esc(p.id)}">Accept</button><input id="n-${esc(p.id)}" placeholder="Reason if rejecting" style="flex:1 1 160px;padding:8px"><button class="small danger" data-rej="${esc(p.id)}">Reject</button></div>
+      </details>`).join('')}</div>` : '<p>Nothing to check right now.</p>';
   } else if (S.tab === 'pay') {
     box.innerHTML = pendPay.length ? `<p class="hint">Check each UTR in your bank or UPI app before confirming.</p><div class="list">${pendPay.map(p => `<div class="panel" style="margin:0">
       <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span>₹${esc(p.amount_inr)}</span></div>
@@ -951,7 +948,9 @@ async function vAdmin() {
   box.onclick = async e => {
     const d = e.target.dataset; if (!d) return;
     try {
-      if (d.ok) await api.admin.setStatus(d.ok, 'approved');
+      if (d.acc) { const p = pend.find(x => x.id === d.acc); await api.admin.setStatus(d.acc, 'approved'); if (p?.verification?.has_file) await api.admin.setVerified(d.acc, true); }
+      else if (d.rej) { const p = pend.find(x => x.id === d.rej); await api.admin.setStatus(d.rej, 'rejected', $('#n-' + d.rej)?.value.trim()); if (p?.verification?.has_file) await api.admin.setVerified(d.rej, false); }
+      else if (d.ok) await api.admin.setStatus(d.ok, 'approved');
       else if (d.no) await api.admin.setStatus(d.no, 'rejected', $('#n-' + d.no)?.value.trim());
       else if (d.hide) await api.admin.setStatus(d.hide, 'rejected', 'Taken down by admin');
       else if (d.ver) await api.admin.setVerified(d.ver, true);
@@ -970,7 +969,7 @@ function vPrivacy() {
   view.innerHTML = `<div class="narrow" style="max-width:720px"><h2>Privacy</h2>
   <p><b>What we keep:</b> the details and photo you add, your email, who you sent or accepted interests with, and whose number you opened${paidOn() ? ', and your payments' : ''}.</p>
   <p><b>Who sees what:</b> families who have added their own biodata see your details and a blurred photo. Your full name, phone numbers, date of birth and clear photo show only to a verified member whose interest you accept, or who accepts yours. The admin sees everything to check profiles and reports.</p>
-  <p><b>Aadhaar (optional):</b> only for a verified badge. Please upload a masked Aadhaar, which shows only the last 4 digits. Only the admin can open it and the selfie, and both are deleted as soon as they are checked. We keep only the last 4 digits.</p>
+  <p><b>Aadhaar (optional):</b> only for the verified badge. A masked Aadhaar, which shows only the last 4 digits, is better, but a normal card is fine. Only the admin can open it, and it is deleted as soon as it is checked.</p>
   <p><b>Your control:</b> you can edit, hide or delete your profile at any time from "My profile", and block anyone. Deleting removes your details, photo and Aadhaar.</p>
   <p>The safety rules are on the <a href="#home">home page</a>.</p></div>`;
 }
@@ -978,10 +977,10 @@ function rulesList() {
   const s = S.settings;
   return `<ol class="rules">
     <li><b>Numbers only when both say yes.</b> Phone numbers and clear photos stay hidden until one family sends an interest and the other accepts.</li>
-    <li><b>Only verified members see numbers.</b> To see a number, you need the free verified badge (a masked Aadhaar and a selfie, checked by the admin).</li>
+    <li><b>Only verified members see numbers.</b> To see a number, you need the free verified badge (an Aadhaar card checked by the admin).</li>
     <li><b>No numbers in your profile.</b> Don't write phone numbers, emails, Instagram or links in your profile. The site won't save them.</li>
     <li><b>Report and block.</b> If someone is fake, rude or asks for money, press Report on their profile. You can block anyone, and you will stop seeing each other.</li>
-    <li><b>Aadhaar verified badge.</b> Profiles with the badge have had a masked Aadhaar and selfie checked. Add a profile only with the person's agreement, and give true details.</li>
+    <li><b>Aadhaar verified badge.</b> Profiles with the badge have had their Aadhaar card checked by the admin. Add a profile only with the person's agreement, and give true details.</li>
     <li><b>Keep numbers private.</b> Don't share other members' numbers or photos outside this site.</li>
     <li><b>Never send money</b> to anyone you meet here, for any reason.</li>
   </ol>`;
