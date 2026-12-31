@@ -299,11 +299,11 @@ async function makeLive() {
   return {
     demo: false,
     async user() { const s = (await sb.auth.getSession()).data.session; return s ? { id: s.user.id, email: s.user.email } : null; },
-    async signUp(email, pw) {
-      const d = ok(await sb.auth.signUp({ email: email.trim(), password: pw }));
+    async signUp(email, pw, captchaToken) {
+      const d = ok(await sb.auth.signUp({ email: email.trim(), password: pw, options: captchaToken ? { captchaToken } : {} }));
       if (!d.session) throw Error('Check your email and tap the link to confirm, then sign in.');
     },
-    async signIn(email, pw) { ok(await sb.auth.signInWithPassword({ email: email.trim(), password: pw })); },
+    async signIn(email, pw, captchaToken) { ok(await sb.auth.signInWithPassword({ email: email.trim(), password: pw, options: captchaToken ? { captchaToken } : {} })); },
     async signOut() { await sb.auth.signOut(); },
     async settings() { return ok(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(s) { ok(await sb.from('settings').update(s).eq('id', 1)); },
@@ -525,6 +525,13 @@ function vHome() {
   <p class="hint">${n} is an independent community platform and is not affiliated with any university.</p>`;
 }
 
+const HUMAN_KEY = LIVE ? (CFG.TURNSTILE_SITE_KEY || '') : '';
+let tsLoad = null;
+function humanCheck(sel) {
+  tsLoad = tsLoad || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = () => res(window.turnstile); sc.onerror = () => { tsLoad = null; rej(Error('load')); }; document.head.appendChild(sc); });
+  return tsLoad.then(ts => { const el = $(sel); if (!el) return null; let t = ''; const id = ts.render(el, { sitekey: HUMAN_KEY, theme: 'light', callback: v => { t = v; }, 'expired-callback': () => { t = ''; }, 'error-callback': () => { t = ''; } }); return { token: () => t || ts.getResponse(id) || '', reset: () => { t = ''; ts.reset(id); } }; })
+    .catch(() => { const el = $(sel); if (el) el.innerHTML = '<p class="hint">The "I am human" check could not load. Check your internet and reopen this page.</p>'; return null; });
+}
 const KNOWN = 'rn-has-account';
 function knownHere() { try { return localStorage.getItem(KNOWN) === '1'; } catch { return false; } }
 function markKnown() { try { localStorage.setItem(KNOWN, '1'); } catch {} }
@@ -540,6 +547,7 @@ function vJoin(mode = 'up', note = '', email = '') {
       <label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required>
       <p class="hint">${mode === 'up' ? 'At least 6 characters.' : ''}</p>
       ${mode === 'up' ? '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="a-site">Leave this empty</label><input id="a-site" tabindex="-1" autocomplete="off"></div>' : ''}
+      ${HUMAN_KEY ? '<div id="a-human" style="margin:12px 0;min-height:65px"></div>' : ''}
       <p class="err" id="a-err"></p>
       <button type="submit" style="width:100%">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
     </form>
@@ -547,6 +555,7 @@ function vJoin(mode = 'up', note = '', email = '') {
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
   const shownAt = Date.now();
+  let human = null; if (HUMAN_KEY) humanCheck('#a-human').then(h => { human = h; });
   $('#auth').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#auth button'); b.disabled = true; $('#a-err').textContent = '';
     const em = $('#a-email').value, pw = $('#a-pass').value;
@@ -554,10 +563,12 @@ function vJoin(mode = 'up', note = '', email = '') {
       const trap = $('#a-site'); if (trap && trap.value) { await new Promise(r => setTimeout(r, 1500)); $('#a-err').textContent = 'Something went wrong. Please try again later.'; b.disabled = false; return; }
       if (Date.now() - shownAt < 2500) { $('#a-err').textContent = 'That was very fast. Please check your email and password, then tap Create account again.'; b.disabled = false; return; }
     }
-    try { mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); markKnown(); await refresh(); go(S.me ? 'browse' : 'create'); }
+    let tok = null;
+    if (HUMAN_KEY) { tok = human && human.token(); if (!tok) { $('#a-err').textContent = human ? 'Please finish the "I am human" check above, then try again.' : 'The "I am human" check is still loading. Wait a moment and try again.'; b.disabled = false; return; } }
+    try { mode === 'up' ? await api.signUp(em, pw, tok) : await api.signIn(em, pw, tok); markKnown(); await refresh(); go(S.me ? 'browse' : 'create'); }
     catch (err) {
       if (mode === 'up' && /already/i.test(err.message || '')) { markKnown(); history.replaceState(null, '', '#login'); CUR = 'login'; vJoin('in', 'This email already has an account. Please sign in.', em); setTimeout(() => { const pp = $('#a-pass'); if (pp) pp.focus(); }); return; }
-      $('#a-err').textContent = err.message; b.disabled = false;
+      $('#a-err').textContent = /captcha/i.test(err.message || '') ? 'The "I am human" check did not go through. Please do it again.' : err.message; b.disabled = false; if (human) human.reset();
     }
   });
 }

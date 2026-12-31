@@ -5,4 +5,6 @@ window.SITE_CONFIG = {
   SITE_NAME: "Rishtanama",
   SUPABASE_URL: "https://zttbdlxhwdfdvmvfdecj.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_OmvitzUaXqY3vvD0S3rzqQ_ZmAnC5k3",
+  // Cloudflare Turnstile site key (public). Empty = no "I am human" check.
+  TURNSTILE_SITE_KEY: "",
 };
