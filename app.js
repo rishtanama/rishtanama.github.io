@@ -683,26 +683,92 @@ async function vBrowse() {
   }
   const F = S.filters;
   if (F.g === undefined) F.g = S.me ? (S.me.gender === 'male' ? 'female' : 'male') : '';
+  F.ms = F.ms || []; F.sort = F.sort || (S.me?.preferences ? 'match' : 'new');
+  const MS = ['Never married', 'Divorced', 'Widowed', 'Awaiting divorce'];
+  const hOpt = (id, val, first) => `<select id="${id}"><option value="">${first}</option>${HEIGHTS.map(h => `<option value="${h.v}"${+val === h.v ? ' selected' : ''}>${h.l}</option>`).join('')}</select>`;
   view.innerHTML = `${lockNote()}
-    <div class="filters">
-      <div><label for="fl-g">Show</label><select id="fl-g"><option value="">Everyone</option><option value="female">Brides</option><option value="male">Grooms</option></select></div>
-      <div><label for="fl-a1">Age from</label><input id="fl-a1" type="number" inputmode="numeric" value="${esc(F.a1 || '')}"></div>
-      <div><label for="fl-a2">Age to</label><input id="fl-a2" type="number" inputmode="numeric" value="${esc(F.a2 || '')}"></div>
-      <div><label for="fl-q">Search</label><input id="fl-q" type="search" placeholder="City, degree, job, college…" value="${esc(F.q || '')}"></div>
-      <label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-v"${F.v ? ' checked' : ''}> Aadhaar verified only</label>
-      ${S.me?.preferences ? `<label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-m"${F.m ? ' checked' : ''}> Match my preferences</label>` : `<p class="hint" style="margin:0 0 10px"><a href="#create">Write what you look for in a partner</a> to see a match % on each profile.</p>`}
+    <div class="bbar">
+      <input id="fl-q" type="search" aria-label="Search profiles" placeholder="Search city, degree, job, college…" value="${esc(F.q || '')}">
+      <button class="ghost" id="fl-open" aria-expanded="false"><span>Filters</span> <b id="fl-n"></b></button>
+      <select id="fl-sort" aria-label="Sort">
+        <option value="new">Newest first</option>${S.me?.preferences ? '<option value="match">Best match</option>' : ''}
+        <option value="age_lo">Age: youngest first</option><option value="age_hi">Age: oldest first</option></select>
     </div>
+    <div class="filters fpanel" id="fl-panel" hidden>
+      <div class="fh"><h3>Filters</h3><button class="small ghost" id="fl-clear" type="button">Clear all</button></div>
+      <fieldset><legend>Looking for</legend>
+        <div class="seg"><label><input type="radio" name="fl-g" value="female"${F.g === 'female' ? ' checked' : ''}> Bride</label><label><input type="radio" name="fl-g" value="male"${F.g === 'male' ? ' checked' : ''}> Groom</label><label><input type="radio" name="fl-g" value=""${!F.g ? ' checked' : ''}> Both</label></div>
+        <select id="fl-g" hidden><option value="">Everyone</option><option value="female">Brides</option><option value="male">Grooms</option></select></fieldset>
+      <fieldset><legend>Age</legend><div class="two"><input id="fl-a1" type="number" inputmode="numeric" placeholder="From" aria-label="Age from" value="${esc(F.a1 || '')}"><input id="fl-a2" type="number" inputmode="numeric" placeholder="To" aria-label="Age to" value="${esc(F.a2 || '')}"></div></fieldset>
+      <fieldset><legend>Height</legend><div class="two">${hOpt('fl-h1', F.h1, 'Any, from')}${hOpt('fl-h2', F.h2, 'Any, up to')}</div></fieldset>
+      <fieldset><legend>Marital status</legend><div class="chips">${MS.map(m => `<label><input type="checkbox" name="fl-ms" value="${esc(m)}"${F.ms.includes(m) ? ' checked' : ''}> ${esc(m)}</label>`).join('')}</div></fieldset>
+      <fieldset><legend>Education</legend><select id="fl-edu"><option value="">Any</option><option value="grad"${F.edu === 'grad' ? ' selected' : ''}>Graduate or above</option><option value="pg"${F.edu === 'pg' ? ' selected' : ''}>Postgraduate or above</option></select></fieldset>
+      <fieldset><legend>City or state</legend><input id="fl-place" placeholder="For example Delhi, Telangana" value="${esc(F.place || '')}"></fieldset>
+      <fieldset><legend>Community or sect</legend><input id="fl-comm" placeholder="For example Sunni" value="${esc(F.comm || '')}"></fieldset>
+      <fieldset><legend>Job or business</legend><input id="fl-job" placeholder="For example doctor, teacher" value="${esc(F.job || '')}"></fieldset>
+      <fieldset><legend>More</legend>
+        <label class="check"><input type="checkbox" id="fl-v"${F.v ? ' checked' : ''}> Aadhaar verified only</label>
+        <label class="check"><input type="checkbox" id="fl-ph"${F.ph ? ' checked' : ''}> With photo only</label>
+        ${S.me?.preferences ? `<label class="check"><input type="checkbox" id="fl-m"${F.m ? ' checked' : ''}> Match my preferences (50% or more)</label>` : `<p class="hint"><a href="#create">Write what you look for in a partner</a> to see a match % on each profile.</p>`}
+      </fieldset>
+      <button id="fl-done" type="button" class="gold">Show profiles</button>
+    </div>
+    <div class="fchips" id="fl-chips"></div>
     <p class="hint" id="count"></p><div class="grid" id="cards"></div>`;
-  $('#fl-g').value = F.g;
-  const draw = () => {
-    F.g = $('#fl-g').value; F.a1 = $('#fl-a1').value; F.a2 = $('#fl-a2').value; F.q = $('#fl-q').value.trim(); F.v = $('#fl-v').checked; F.m = !!$('#fl-m')?.checked;
-    all.forEach(p => { p.match = matchPct(p); });
-    let list = all.filter(p => (!F.g || p.gender === F.g) && (!F.v || p.verified) && (!F.a1 || ageOf(p) >= +F.a1) && (!F.a2 || ageOf(p) <= +F.a2) && matchesQuery(p, F.q));
-    if (F.m) list = list.filter(p => (p.match ?? 0) >= 50).sort((x, y) => (y.match ?? 0) - (x.match ?? 0));
-    $('#count').textContent = `${list.length} profile${list.length === 1 ? '' : 's'}`;
-    $('#cards').innerHTML = list.map(cardHtml).join('') || '<p>No profiles match. Try fewer filters.</p>';
+  $('#fl-g').value = F.g; $('#fl-sort').value = F.sort;
+  const has = (t, w) => String(t || '').toLowerCase().includes(String(w).trim().toLowerCase());
+  const read = () => {
+    const r = view.querySelector('input[name="fl-g"]:checked'); if (r && r.dataset.touched) $('#fl-g').value = r.value;
+    F.g = $('#fl-g').value; F.a1 = $('#fl-a1').value; F.a2 = $('#fl-a2').value; F.h1 = $('#fl-h1').value; F.h2 = $('#fl-h2').value;
+    F.ms = [...view.querySelectorAll('input[name="fl-ms"]:checked')].map(x => x.value); F.edu = $('#fl-edu').value;
+    F.place = $('#fl-place').value.trim(); F.comm = $('#fl-comm').value.trim(); F.job = $('#fl-job').value.trim();
+    F.q = $('#fl-q').value.trim(); F.v = $('#fl-v').checked; F.ph = $('#fl-ph').checked; F.m = !!$('#fl-m')?.checked; F.sort = $('#fl-sort').value;
   };
-  view.querySelector('.filters').addEventListener('input', draw); draw();
+  const chips = () => [
+    F.g && ['g', F.g === 'female' ? 'Brides' : 'Grooms'], (F.a1 || F.a2) && ['a', `Age ${F.a1 || 18} to ${F.a2 || 'any'}`],
+    (F.h1 || F.h2) && ['h', `Height ${F.h1 ? heightLabel(+F.h1) : 'any'} to ${F.h2 ? heightLabel(+F.h2) : 'any'}`],
+    F.ms.length && ['ms', F.ms.join(', ')], F.edu && ['edu', F.edu === 'pg' ? 'Postgraduate+' : 'Graduate+'],
+    F.place && ['place', F.place], F.comm && ['comm', F.comm], F.job && ['job', F.job],
+    F.v && ['v', 'Aadhaar verified'], F.ph && ['ph', 'With photo'], F.m && ['m', 'Match 50%+'],
+  ].filter(Boolean);
+  const draw = () => {
+    read();
+    all.forEach(p => { p.match = matchPct(p); });
+    const places = F.place ? F.place.split(',').map(x => x.trim()).filter(Boolean) : [];
+    let list = all.filter(p => (!F.g || p.gender === F.g) && (!F.a1 || ageOf(p) >= +F.a1) && (!F.a2 || ageOf(p) <= +F.a2)
+      && (!F.h1 || (p.height_cm && p.height_cm >= +F.h1)) && (!F.h2 || (p.height_cm && p.height_cm <= +F.h2))
+      && (!F.ms.length || F.ms.includes(p.marital_status)) && (!F.edu || eduLevel(p.education) >= (F.edu === 'pg' ? 2 : 1))
+      && (!places.length || places.some(x => has([p.city, p.state, p.native_place].join(' '), x))) && (!F.comm || has(p.community, F.comm)) && (!F.job || has(p.profession, F.job))
+      && (!F.v || p.verified) && (!F.ph || p.has_photo) && (!F.m || (p.match ?? 0) >= 50) && matchesQuery(p, F.q));
+    const by = { new: (x, y) => String(y.created_at).localeCompare(String(x.created_at)), match: (x, y) => (y.match ?? -1) - (x.match ?? -1), age_lo: (x, y) => ageOf(x) - ageOf(y), age_hi: (x, y) => ageOf(y) - ageOf(x) };
+    if (F.m && F.sort === 'new') list.sort(by.match); else list.sort(by[F.sort] || by.new);
+    const c = chips().filter(([k]) => k !== 'g');
+    $('#fl-n').textContent = c.length ? `(${c.length})` : '';
+    $('#fl-chips').innerHTML = chips().map(([k, l]) => `<button class="fchip" data-k="${k}" aria-label="Remove filter ${esc(l)}">${esc(l)} ×</button>`).join('');
+    $('#count').textContent = `${list.length} profile${list.length === 1 ? '' : 's'}`;
+    $('#cards').innerHTML = list.map(cardHtml).join('') || '<p>No profiles match. Try removing a filter.</p>';
+    $('#fl-done').textContent = `Show ${list.length} profile${list.length === 1 ? '' : 's'}`;
+  };
+  const panel = $('#fl-panel');
+  const toggle = open => { panel.hidden = !open; $('#fl-open').setAttribute('aria-expanded', String(open)); };
+  $('#fl-open').onclick = () => toggle(panel.hidden);
+  $('#fl-done').onclick = () => { toggle(false); $('#cards').scrollIntoView?.({ block: 'start' }); };
+  panel.addEventListener('change', e => { if (e.target.name === 'fl-g') { e.target.dataset.touched = '1'; } draw(); });
+  panel.addEventListener('input', draw);
+  $('#fl-q').addEventListener('input', draw); $('#fl-sort').addEventListener('change', draw);
+  $('#fl-clear').onclick = () => {
+    panel.querySelectorAll('input[type=number],input:not([type]),input[type=search]').forEach(x => { x.value = ''; });
+    panel.querySelectorAll('select').forEach(x => { if (x.id !== 'fl-g') x.value = ''; });
+    panel.querySelectorAll('input[type=checkbox]').forEach(x => { x.checked = false; }); draw();
+  };
+  $('#fl-chips').onclick = e => {
+    const k = e.target.dataset?.k; if (!k) return;
+    const clr = { g: () => { $('#fl-g').value = ''; const r = view.querySelector('input[name="fl-g"][value=""]'); r.checked = true; r.dataset.touched = '1'; }, a: () => { $('#fl-a1').value = $('#fl-a2').value = ''; }, h: () => { $('#fl-h1').value = $('#fl-h2').value = ''; },
+      ms: () => view.querySelectorAll('input[name="fl-ms"]').forEach(x => { x.checked = false; }), edu: () => { $('#fl-edu').value = ''; }, place: () => { $('#fl-place').value = ''; },
+      comm: () => { $('#fl-comm').value = ''; }, job: () => { $('#fl-job').value = ''; }, v: () => { $('#fl-v').checked = false; }, ph: () => { $('#fl-ph').checked = false; }, m: () => { $('#fl-m').checked = false; } };
+    clr[k]?.(); draw();
+  };
+  draw();
   $('#cards').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openProfile(all.find(p => p.id === c.dataset.id)); });
 }
 function detailRows(p, keys) {

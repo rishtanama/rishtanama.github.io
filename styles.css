@@ -126,3 +126,19 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .rev summary{cursor:pointer;list-style:none}
 .rev summary::-webkit-details-marker{display:none}
 .aadhaar-img{max-width:100%;max-height:360px;border-radius:12px;border:2px solid var(--gold-soft);display:block}
+.bbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.bbar #fl-q{flex:1 1 220px;min-width:0}
+.bbar #fl-sort{flex:0 1 190px;width:auto}
+.fpanel{display:block;margin-bottom:12px}
+.fpanel .fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.fpanel .fh h3{margin:0}
+.fpanel fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:10px 0}
+.fpanel legend{font-weight:700;font-size:14px;padding:0}
+.fpanel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fpanel .seg,.fpanel .chips{display:flex;flex-wrap:wrap;gap:6px}
+.fpanel .seg label,.fpanel .chips label{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;margin:0;cursor:pointer;background:var(--paper)}
+.fpanel .seg input,.fpanel .chips input{accent-color:var(--green)}
+.fpanel #fl-done{width:100%;margin-top:6px}
+.fpanel[hidden]{display:none}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.fchip{min-height:30px;padding:4px 12px;font-size:13px;border-radius:999px;background:var(--mint);color:var(--deep);box-shadow:none}
