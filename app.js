@@ -714,7 +714,7 @@ async function vBrowse() {
       <button id="fl-done" type="button" class="gold">Show profiles</button>
     </div>
     <div class="fchips" id="fl-chips"></div>
-    <p class="hint" id="count"></p><div class="grid" id="cards"></div>`;
+    <p class="hint"><span id="count"></span> · <button class="linkbtn" data-rules="1">Safety rules</button></p><div class="grid" id="cards"></div>`;
   $('#fl-g').value = F.g; $('#fl-sort').value = F.sort;
   const has = (t, w) => String(t || '').toLowerCase().includes(String(w).trim().toLowerCase());
   const read = () => {
@@ -866,12 +866,23 @@ async function vInterests() {
   const sent = all.filter(x => x.from_id === S.me.id && x.status === 'pending' && other(x));
   const matches = all.filter(x => x.status === 'accepted' && other(x));
   const row = x => { const p = other(x); return `<button class="card" data-id="${esc(p.id)}">${p.blurred ? `<img class="ph" src="${esc(p.blurred)}" alt="">` : '<span class="ph"></span>'}<span class="tx"><span class="nm">${esc(p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}</span>${tick(p)}<br><span class="mt">${esc([p.city, p.profession].filter(Boolean).join(' · '))}</span></span></button>`; };
-  const sec = (t, list, empty) => `<h3>${t} (${list.length})</h3>${list.length ? `<div class="grid">${list.map(row).join('')}</div>` : `<p class="hint">${empty}</p>`}`;
+  const T3 = [['got', 'Waiting for your answer', got, 'No new interests.'], ['yes', 'You both said yes', matches, 'No matches yet.'], ['sent', 'Sent by you', sent, 'Nothing sent yet. Open a profile in Browse to send one.']];
+  if (!S.itab) S.itab = got.length ? 'got' : 'yes';
+  const cur = T3.find(t => t[0] === S.itab) || T3[0];
   view.innerHTML = `<div class="narrow" style="max-width:900px"><h2>Interests</h2>
-    <p class="hint">A phone number opens only when both families say yes${S.me.verified ? '' : ', and only for verified members'}.</p>
-    ${sec('Waiting for your answer', got, 'No new interests.')}${sec('You both said yes', matches, 'No matches yet.')}${sec('Sent by you', sent, 'Nothing sent yet. Open a profile in Browse to send one.')}</div>`;
-  view.onclick = e => { const c = e.target.closest('.card'); if (c) openProfile(P[c.dataset.id]); };
+    <p class="hint">A phone number opens only when both families say yes${S.me.verified ? '' : ', and only for verified members'}. <button class="linkbtn" data-rules="1">Safety rules</button></p>
+    <div class="tabs" role="tablist">${T3.map(([k, l, list]) => `<button role="tab" aria-selected="${k === cur[0]}" class="${k === cur[0] ? 'on' : ''}" data-itab="${k}">${l} (${list.length})</button>`).join('')}</div>
+    ${cur[2].length ? `<div class="grid">${cur[2].map(row).join('')}</div>` : `<p class="hint">${cur[3]}</p>`}</div>`;
+  view.onclick = e => {
+    const t = e.target.closest('[data-itab]'); if (t) { S.itab = t.dataset.itab; vInterests(); return; }
+    const c = e.target.closest('.card'); if (c) openProfile(P[c.dataset.id]);
+  };
 }
+function openRules() {
+  $('#sheet-body').innerHTML = `<h2 id="sheet-title">Safety rules</h2><p class="hint">These rules keep every family's number and photos safe.</p>${rulesList()}`;
+  $('#sheet').hidden = false; $('#sheet-close').focus();
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rules]')) { e.preventDefault(); openRules(); } });
 const closeSheet = () => { $('#sheet').hidden = true; };
 $('#sheet-close').onclick = closeSheet;
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });

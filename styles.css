@@ -142,3 +142,7 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .fpanel[hidden]{display:none}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .fchip{min-height:30px;padding:4px 12px;font-size:13px;border-radius:999px;background:var(--mint);color:var(--deep);box-shadow:none}
+.rules-btn{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.45);box-shadow:none;min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.rules-btn svg{width:18px;height:18px}
+.linkbtn{background:none;border:0;box-shadow:none;padding:0;min-height:0;color:var(--green);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+@media(max-width:600px){.top{flex-wrap:wrap}.rules-btn{order:2}.top nav{order:3}}
