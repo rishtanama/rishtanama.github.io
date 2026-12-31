@@ -86,6 +86,16 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists college text;
 -- Partner expectations (age range, height, marital status, education, places, community), used for the match percent.
 alter table public.profiles add column if not exists partner jsonb;
+-- Deen and family (all optional) and a short profile number shown as RN + (1000 + number).
+alter table public.profiles add column if not exists maslak text;
+alter table public.profiles add column if not exists namaz text;
+alter table public.profiles add column if not exists hijab_beard text;
+alter table public.profiles add column if not exists quran text;
+alter table public.profiles add column if not exists mother_tongue text;
+alter table public.profiles add column if not exists brothers text;
+alter table public.profiles add column if not exists sisters text;
+alter table public.profiles add column if not exists profile_no bigint generated always as identity;
+create unique index if not exists profiles_profile_no_key on public.profiles (profile_no);
 
 create table if not exists public.contacts (
   profile_id uuid primary key references public.profiles(id) on delete cascade,
@@ -231,7 +241,7 @@ begin
   end if;
   if public.has_contact_text(concat_ws(' ', new.display_name, new.community, new.education, new.college,
        new.profession, new.income, new.city, new.state, new.native_place, new.family, new.about, new.preferences,
-       new.partner->>'places', new.partner->>'community')) then
+       new.partner->>'places', new.partner->>'community', new.brothers, new.sisters)) then
     raise exception 'Please remove phone numbers, emails and links from your profile text.';
   end if;
   if tg_op = 'INSERT' then
@@ -388,6 +398,22 @@ create policy verif_update on public.verifications for update
 drop policy if exists verif_delete on public.verifications;
 create policy verif_delete on public.verifications for delete
   using (profile_id = auth.uid() or public.is_admin());
+
+-- Shortlist: each member's own saved profiles. Only the member sees it.
+create table if not exists public.shortlist (
+  owner uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  target uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, target),
+  check (owner <> target)
+);
+alter table public.shortlist enable row level security;
+drop policy if exists shortlist_read on public.shortlist;
+create policy shortlist_read on public.shortlist for select using (owner = auth.uid());
+drop policy if exists shortlist_insert on public.shortlist;
+create policy shortlist_insert on public.shortlist for insert with check (owner = auth.uid() and public.has_profile());
+drop policy if exists shortlist_delete on public.shortlist;
+create policy shortlist_delete on public.shortlist for delete using (owner = auth.uid());
 
 drop policy if exists interests_read on public.interests;
 create policy interests_read on public.interests for select

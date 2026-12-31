@@ -11,7 +11,8 @@ const HEIGHTS = Array.from({ length: 25 }, (_, i) => 54 + i).map(n => ({ v: Math
 const heightLabel = cm => { if (!cm) return ''; const n = Math.round(cm / 2.54); return `${inches(n)}`; };
 
 // ---------------------------------------------------------------- fields
-const PUB = ['created_for', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'partner'];
+const PUB = ['created_for', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'partner', 'maslak', 'namaz', 'hijab_beard', 'quran', 'mother_tongue', 'brothers', 'sisters'];
+const DEEN = ['maslak', 'namaz', 'hijab_beard', 'quran', 'mother_tongue', 'brothers', 'sisters'];
 const PRIV = ['full_name', 'dob', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'];
 const FIELDS = [
   { sec: 'About the person' },
@@ -35,6 +36,14 @@ const FIELDS = [
   { k: 'native_place', l: 'Native place' },
   { k: 'family', l: 'Family', t: 'area', wide: 1 },
   { k: 'about', l: 'About', t: 'area', wide: 1 },
+  { sec: 'Deen and family (optional)', note: 'Every question here is optional. Leave any of them empty, or pick Prefer not to say.' },
+  { k: 'maslak', l: 'Sect or maslak', t: 'select', o: ['Sunni', 'Sunni, Deobandi', 'Sunni, Barelvi', 'Ahl-e-Hadith', 'Shia', 'Other', 'Prefer not to say'] },
+  { k: 'namaz', l: 'Namaz', t: 'select', o: ['Five times a day', 'Mostly', 'Sometimes', 'Prefer not to say'] },
+  { k: 'hijab_beard', l: 'Hijab (for brides) or beard (for grooms)', t: 'select', o: ['Wears hijab', 'Wears niqab', 'Has a beard', 'No', 'Prefer not to say'] },
+  { k: 'quran', l: 'Quran', t: 'select', o: ['Hafiz or Hafiza', 'Reads with tajweed', 'Reads', 'Learning', 'Prefer not to say'] },
+  { k: 'mother_tongue', l: 'Mother tongue', t: 'select', o: ['Urdu', 'Hindi', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Kannada', 'Tamil', 'Malayalam', 'Other'] },
+  { k: 'brothers', l: 'Brothers', hint: 'For example: 1 (married)' },
+  { k: 'sisters', l: 'Sisters', hint: 'For example: 2 (1 married)' },
   { sec: 'Partner expectations (optional)' },
   { k: 'preferences', l: 'What are you looking for in a partner?', t: 'area', wide: 1, hint: 'Write in your own words, for example: age 24 to 30, graduate, from Delhi or Hyderabad, never married. Browse then shows a match % on each profile.' },
   { sec: 'Contact (shown only after both families say yes)' },
@@ -122,13 +131,13 @@ function seed() {
     ['Salman Pathan', 'male', 1997, 173, 'Hyderabad', 'Telangana', 'B.Sc', 'Own business', 'Muslim', 250],
   ];
   const db = { users: [{ id: 'admin', email: 'admin@demo', pw: 'demo1234' }],
-    admins: ['admin'], memberships: {}, profiles: {}, contacts: {}, photos: {}, verif: {}, cards: {}, payments: [], interests: [], blocks: [], reports: [], views: [], session: null,
+    admins: ['admin'], memberships: {}, profiles: {}, contacts: {}, photos: {}, verif: {}, cards: {}, payments: [], short: [], next_no: 9, interests: [], blocks: [], reports: [], views: [], session: null,
     settings: { site_name: CFG.SITE_NAME || 'Rishtanama', price_inr: 200, plan_days: 0, paid_unlock: false, upi_id: 'yourname@upi', upi_name: 'Your name', daily_limits_on: true, daily_interest_limit: 10, daily_contact_limit: 10 } };
   const COL = ['Osmania University', 'University of Delhi (DU)', 'Jamia Millia Islamia', 'Jamia Hamdard', 'Aligarh Muslim University (AMU)', 'Aligarh Muslim University (AMU)', 'Jamia Millia Islamia', 'Maulana Azad National Urdu University'];
   S.forEach(([n, g, y, h, city, st, edu, job, rel, hue], i) => {
     const id = i === 4 ? 'member' : 's' + i;
     db.users.push({ id, email: i === 4 ? 'member@demo' : `sample${i}@demo`, pw: 'demo1234' });
-    db.profiles[id] = { id, status: i === 3 ? 'pending' : 'approved', created_for: g === 'female' ? 'Daughter' : 'Son', display_name: n.split(' ')[0], gender: g,
+    db.profiles[id] = { id, profile_no: i + 1, maslak: ['Sunni, Deobandi', 'Sunni', 'Sunni, Barelvi', 'Ahl-e-Hadith', 'Sunni', 'Sunni, Deobandi', 'Shia', 'Sunni'][i], namaz: i % 3 ? 'Mostly' : 'Five times a day', mother_tongue: ['Urdu', 'Urdu', 'Urdu', 'Hindi', 'Marathi', 'Telugu', 'Urdu', 'Urdu'][i], status: i === 3 ? 'pending' : 'approved', created_for: g === 'female' ? 'Daughter' : 'Son', display_name: n.split(' ')[0], gender: g,
       birth_year: y, height_cm: h, marital_status: 'Never married', religion: rel, community: '', education: edu, college: COL[i], profession: job, income: '',
       city, state: st, native_place: city, family: 'Father in business, mother homemaker, one younger sibling.', about: 'Sample profile for the demo.',
       preferences: PREFS[i], partner: null, has_photo: true, verified: [0, 4, 5, 6].includes(i), consent_at: new Date().toISOString(), admin_note: null, created_at: new Date(Date.now() - i * 864e5).toISOString() };
@@ -144,7 +153,7 @@ function seed() {
   return db;
 }
 function makeDemo() {
-  const KEY = 'mm-demo-v11';
+  const KEY = 'mm-demo-v12';
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { }
   if (!db) db = seed();
@@ -185,7 +194,7 @@ function makeDemo() {
     async saveProfile(pub, priv, photo, aadhaar) {
       need(); const id = db.session; const old = mine();
       if (photo) db.photos[id] = { clear: await blobToUrl(photo.clear), blur: await blobToUrl(photo.blur) };
-      db.profiles[id] = { ...pub, id, display_name: priv.full_name.trim().split(/\s+/)[0], status: admin() && old ? old.status : 'pending',
+      db.profiles[id] = { ...pub, id, profile_no: old?.profile_no || db.next_no++, display_name: priv.full_name.trim().split(/\s+/)[0], status: admin() && old ? old.status : 'pending',
         has_photo: !!db.photos[id], verified: old?.verified || false, consent_at: new Date().toISOString(), admin_note: old?.admin_note || null, created_at: old?.created_at || new Date().toISOString() };
       db.contacts[id] = { ...priv, profile_id: id };
       if (aadhaar) {
@@ -230,6 +239,8 @@ function makeDemo() {
     async block(id) { if (!db.blocks.some(x => x.blocker === db.session && x.blocked === id)) db.blocks.push({ blocker: db.session, blocked: id }); save(); },
     async unblock(id) { db.blocks = db.blocks.filter(x => !(x.blocker === db.session && x.blocked === id)); save(); },
     async myBlocks() { return db.blocks.filter(x => x.blocker === db.session).map(x => x.blocked); },
+    async shortlist() { return db.short.filter(x => x.owner === db.session).map(x => x.target); },
+    async toggleShort(id) { need(); const i = db.short.findIndex(x => x.owner === db.session && x.target === id); if (i >= 0) db.short.splice(i, 1); else db.short.push({ owner: db.session, target: id }); save(); return i < 0; },
     async report(id, reason) { need(); db.reports.push({ id: 'r' + Date.now(), reporter: db.session, target: id, reason, status: 'open', created_at: new Date().toISOString() }); save(); },
     async names(ids) { const o = {}; ids.forEach(i => { const p = db.profiles[i]; if (p) o[i] = { ...p, blurred: db.photos[i]?.blur || null }; }); return o; },
     async pay(utr) {
@@ -344,6 +355,12 @@ async function makeLive() {
     async block(id) { const me = await uid(); ok(await sb.from('blocks').upsert({ blocker: me, blocked: id })); },
     async unblock(id) { const me = await uid(); ok(await sb.from('blocks').delete().eq('blocker', me).eq('blocked', id)); },
     async myBlocks() { const me = await uid(); return ok(await sb.from('blocks').select('blocked').eq('blocker', me)).map(b => b.blocked); },
+    async shortlist() { const me = await uid(); return ok(await sb.from('shortlist').select('target').eq('owner', me)).map(r => r.target); },
+    async toggleShort(id) {
+      const me = await uid(); const has = ok(await sb.from('shortlist').select('target').eq('owner', me).eq('target', id)).length;
+      if (has) ok(await sb.from('shortlist').delete().eq('owner', me).eq('target', id)); else ok(await sb.from('shortlist').insert({ owner: me, target: id }));
+      return !has;
+    },
     async report(id, reason) { ok(await sb.from('reports').insert({ target: id, reason })); },
     async names(ids) {
       if (!ids.length) return {};
@@ -405,6 +422,8 @@ const view = $('#view');
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); };
 const fmtDate = d => d === 'infinity' ? 'always' : d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const statusText = { pending: 'Waiting for approval', approved: 'Approved and visible', rejected: 'Not approved', hidden: 'Hidden by you', confirmed: 'Confirmed' };
+const pid = p => p?.profile_no ? 'RN' + (1000 + Number(p.profile_no)) : '';
+const idTag = p => pid(p) ? ` <span class="pid">${pid(p)}</span>` : '';
 const tick = p => p.verified ? ' <span class="badge approved" title="Aadhaar checked by the admin">Aadhaar verified</span>' : '';
 
 async function refresh() {
@@ -413,6 +432,7 @@ async function refresh() {
   S.admin = S.user ? await api.isAdmin() : false;
   S.paidUntil = S.user ? await api.membership() : null;
   S.me = S.user ? await api.myProfile() : null;
+  S.short = new Set(S.user && !S.admin ? await api.shortlist().catch(() => []) : []);
   const name = S.settings.site_name || CFG.SITE_NAME || 'Matrimony';
   $('#brand-name').textContent = name; document.title = `${name}: Muslim Matrimony for religious, educated matches`; $('#foot-name').textContent = name;
   nav();
@@ -420,7 +440,7 @@ async function refresh() {
 function nav() {
   const h = here();
   const links = S.user
-    ? [['browse', 'Browse'], ...(S.me ? [['interests', 'Interests']] : []), ['my', 'My profile'], ...(paidOn() ? [['membership', 'Unlock']] : []), ...(S.admin ? [['admin', 'Admin']] : []), ['logout', 'Sign out']]
+    ? [['browse', 'Browse'], ...(S.me && !S.admin ? [['shortlist', `Shortlist${S.short?.size ? ` (${S.short.size})` : ''}`]] : []), ...(S.me ? [['interests', 'Interests']] : []), ['my', 'My profile'], ...(paidOn() ? [['membership', 'Unlock']] : []), ...(S.admin ? [['admin', 'Admin']] : []), ['logout', 'Sign out']]
     : [['browse', 'Browse'], ['join', 'Sign in']];
   $('#nav').innerHTML = links.map(([k, l]) => `<a href="#${k}" class="${h === k ? 'on' : ''}">${l}</a>`).join('');
   const d = $('#demo');
@@ -614,7 +634,7 @@ async function saveProfile(e) {
 
 // Stops phone numbers, emails and links being typed into the public boxes
 const CONTACT_RE = /(\d[\s\-().+]*){7,}|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|wa\.me|t\.me|instagram\.com|\binsta(gram)?\s*(id|:)|\bfb\.com/i;
-const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences'];
+const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'brothers', 'sisters'];
 function contactInText(v) { return PUB_TEXT.filter(k => v[k] && CONTACT_RE.test(String(v[k]))).map(k => LABEL[k] || k); }
 // How well profile p fits my partner expectations, as a percent (null if I set none)
 const PG_RE = /\b(m\.?\s?(sc|a|com|tech|ba|ca|ed|pharm|phil|s|d)|mba|mca|md|ms|phd|ph\.?d|llm|mds|post\s?grad)/i;
@@ -646,7 +666,7 @@ function matchPct(p, me = S.me) {
 const norm = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, '');
 function searchHay(p) {
   return norm([p.display_name, p.gender === 'female' ? 'bride' : p.gender === 'male' ? 'groom' : '', ageOf(p), heightLabel(p.height_cm), p.marital_status, p.religion, p.community,
-    p.education, p.college, p.profession, p.income, p.city, p.state, p.native_place, p.family, p.about, p.preferences].join(' | '));
+    p.education, p.college, p.profession, p.income, p.city, p.state, p.native_place, p.family, p.about, p.preferences, pid(p), p.maslak, p.mother_tongue].join(' | '));
 }
 function matchesQuery(p, q) {
   const words = String(q || '').toLowerCase().split(/[\s,]+/).map(norm).filter(Boolean);
@@ -654,13 +674,24 @@ function matchesQuery(p, q) {
   const hay = searchHay(p); return words.every(x => hay.includes(x));
 }
 function cardHtml(p) {
-  const a = ageOf(p);
-  return `<button class="card" data-id="${esc(p.id)}">
+  const a = ageOf(p), on = S.short?.has(p.id);
+  return `<div class="cwrap"><button class="card" data-id="${esc(p.id)}">
     ${p.blurred ? `<img class="ph" src="${esc(p.blurred)}" alt="Blurred photo of ${esc(p.display_name)}" loading="lazy">` : `<span class="ph"></span>`}
-    <span class="tx"><span class="nm">${esc(p.display_name)}${a ? `, ${a}` : ''}</span>${tick(p)}${p.match != null ? ` <span class="match${p.match >= 75 ? ' hi' : ''}">${p.match}% match</span>` : ''}<br>
-    <span class="mt">${esc([heightLabel(p.height_cm), p.city].filter(Boolean).join(' · '))}</span><br>
-    <span class="mt">${esc([p.profession, p.education].filter(Boolean).join(' · '))}</span>${p.college ? `<br><span class="mt">${esc(p.college)}</span>` : ''}</span></button>`;
+    <span class="tx"><span class="nm">${esc(p.display_name)}${a ? `, ${a}` : ''}</span>${idTag(p)}${tick(p)}${p.match != null ? ` <span class="match${p.match >= 75 ? ' hi' : ''}">${p.match}% match</span>` : ''}<br>
+    <span class="mt">${esc([heightLabel(p.height_cm), p.city, p.maslak && p.maslak !== 'Prefer not to say' ? p.maslak : ''].filter(Boolean).join(' · '))}</span><br>
+    <span class="mt">${esc([p.profession, p.education].filter(Boolean).join(' · '))}</span>${p.college ? `<br><span class="mt">${esc(p.college)}</span>` : ''}</span></button>
+    ${S.user && !S.admin ? `<button class="heart${on ? ' on' : ''}" data-heart="${esc(p.id)}" aria-pressed="${!!on}" aria-label="${on ? 'Remove from shortlist' : 'Add to shortlist'}">${HEART}</button>` : ''}</div>`;
 }
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>';
+async function heartClick(btn) {
+  const id = btn.dataset.heart;
+  try {
+    const on = await api.toggleShort(id); if (on) S.short.add(id); else S.short.delete(id);
+    [...document.querySelectorAll('[data-heart]')].filter(b => b.dataset.heart === id).forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Remove from shortlist' : 'Add to shortlist'); const t = b.querySelector('.ht'); if (t) t.textContent = on ? 'Shortlisted' : 'Shortlist'; });
+    toast(on ? 'Added to your shortlist' : 'Removed from your shortlist'); nav();
+  } catch (x) { toast(x.message); }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-heart]'); if (b) { e.preventDefault(); e.stopPropagation(); heartClick(b); } }, true);
 function lockNote() {
   if (S.admin) return '';
   if (S.me?.status === 'approved' && S.me?.verified && canSee()) return '<div class="note">Like a profile? Send an interest. Phone numbers and clear photos open only when both sides accept.</div>';
@@ -688,7 +719,7 @@ async function vBrowse() {
   const hOpt = (id, val, first) => `<select id="${id}"><option value="">${first}</option>${HEIGHTS.map(h => `<option value="${h.v}"${+val === h.v ? ' selected' : ''}>${h.l}</option>`).join('')}</select>`;
   view.innerHTML = `${lockNote()}
     <div class="bbar">
-      <input id="fl-q" type="search" aria-label="Search profiles" placeholder="Search city, degree, job, college…" value="${esc(F.q || '')}">
+      <input id="fl-q" type="search" aria-label="Search profiles" placeholder="Search city, degree, job, or a profile ID like RN1024" value="${esc(F.q || '')}">
       <button class="ghost" id="fl-open" aria-expanded="false"><span>Filters</span> <b id="fl-n"></b></button>
       <select id="fl-sort" aria-label="Sort">
         <option value="new">Newest first</option>${S.me?.preferences ? '<option value="match">Best match</option>' : ''}
@@ -705,6 +736,9 @@ async function vBrowse() {
       <fieldset><legend>Education</legend><select id="fl-edu"><option value="">Any</option><option value="grad"${F.edu === 'grad' ? ' selected' : ''}>Graduate or above</option><option value="pg"${F.edu === 'pg' ? ' selected' : ''}>Postgraduate or above</option></select></fieldset>
       <fieldset><legend>City or state</legend><input id="fl-place" placeholder="For example Delhi, Telangana" value="${esc(F.place || '')}"></fieldset>
       <fieldset><legend>Community or sect</legend><input id="fl-comm" placeholder="For example Sunni" value="${esc(F.comm || '')}"></fieldset>
+      <fieldset><legend>Sect or maslak</legend><select id="fl-maslak"><option value="">Any</option>${['Sunni', 'Sunni, Deobandi', 'Sunni, Barelvi', 'Ahl-e-Hadith', 'Shia', 'Other'].map(o => `<option${F.maslak === o ? ' selected' : ''}>${o}</option>`).join('')}</select></fieldset>
+      <fieldset><legend>Namaz</legend><select id="fl-namaz"><option value="">Any</option>${['Five times a day', 'Mostly', 'Sometimes'].map(o => `<option${F.namaz === o ? ' selected' : ''}>${o}</option>`).join('')}</select></fieldset>
+      <fieldset><legend>Mother tongue</legend><select id="fl-tongue"><option value="">Any</option>${['Urdu', 'Hindi', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Kannada', 'Tamil', 'Malayalam', 'Other'].map(o => `<option${F.tongue === o ? ' selected' : ''}>${o}</option>`).join('')}</select></fieldset>
       <fieldset><legend>Job or business</legend><input id="fl-job" placeholder="For example doctor, teacher" value="${esc(F.job || '')}"></fieldset>
       <fieldset><legend>More</legend>
         <label class="check"><input type="checkbox" id="fl-v"${F.v ? ' checked' : ''}> Aadhaar verified only</label>
@@ -721,14 +755,14 @@ async function vBrowse() {
     const r = view.querySelector('input[name="fl-g"]:checked'); if (r && r.dataset.touched) $('#fl-g').value = r.value;
     F.g = $('#fl-g').value; F.a1 = $('#fl-a1').value; F.a2 = $('#fl-a2').value; F.h1 = $('#fl-h1').value; F.h2 = $('#fl-h2').value;
     F.ms = [...view.querySelectorAll('input[name="fl-ms"]:checked')].map(x => x.value); F.edu = $('#fl-edu').value;
-    F.place = $('#fl-place').value.trim(); F.comm = $('#fl-comm').value.trim(); F.job = $('#fl-job').value.trim();
+    F.place = $('#fl-place').value.trim(); F.maslak = $('#fl-maslak').value; F.namaz = $('#fl-namaz').value; F.tongue = $('#fl-tongue').value; F.comm = $('#fl-comm').value.trim(); F.job = $('#fl-job').value.trim();
     F.q = $('#fl-q').value.trim(); F.v = $('#fl-v').checked; F.ph = $('#fl-ph').checked; F.m = !!$('#fl-m')?.checked; F.sort = $('#fl-sort').value;
   };
   const chips = () => [
     F.g && ['g', F.g === 'female' ? 'Brides' : 'Grooms'], (F.a1 || F.a2) && ['a', `Age ${F.a1 || 18} to ${F.a2 || 'any'}`],
     (F.h1 || F.h2) && ['h', `Height ${F.h1 ? heightLabel(+F.h1) : 'any'} to ${F.h2 ? heightLabel(+F.h2) : 'any'}`],
     F.ms.length && ['ms', F.ms.join(', ')], F.edu && ['edu', F.edu === 'pg' ? 'Postgraduate+' : 'Graduate+'],
-    F.place && ['place', F.place], F.comm && ['comm', F.comm], F.job && ['job', F.job],
+    F.place && ['place', F.place], F.maslak && ['maslak', F.maslak], F.namaz && ['namaz', 'Namaz: ' + F.namaz], F.tongue && ['tongue', F.tongue], F.comm && ['comm', F.comm], F.job && ['job', F.job],
     F.v && ['v', 'Aadhaar verified'], F.ph && ['ph', 'With photo'], F.m && ['m', 'Match 50%+'],
   ].filter(Boolean);
   const draw = () => {
@@ -738,7 +772,7 @@ async function vBrowse() {
     let list = all.filter(p => (!F.g || p.gender === F.g) && (!F.a1 || ageOf(p) >= +F.a1) && (!F.a2 || ageOf(p) <= +F.a2)
       && (!F.h1 || (p.height_cm && p.height_cm >= +F.h1)) && (!F.h2 || (p.height_cm && p.height_cm <= +F.h2))
       && (!F.ms.length || F.ms.includes(p.marital_status)) && (!F.edu || eduLevel(p.education) >= (F.edu === 'pg' ? 2 : 1))
-      && (!places.length || places.some(x => has([p.city, p.state, p.native_place].join(' '), x))) && (!F.comm || has(p.community, F.comm)) && (!F.job || has(p.profession, F.job))
+      && (!places.length || places.some(x => has([p.city, p.state, p.native_place].join(' '), x))) && (!F.maslak || p.maslak === F.maslak || (F.maslak === 'Sunni' && String(p.maslak || '').startsWith('Sunni'))) && (!F.namaz || p.namaz === F.namaz) && (!F.tongue || p.mother_tongue === F.tongue) && (!F.comm || has(p.community, F.comm)) && (!F.job || has(p.profession, F.job))
       && (!F.v || p.verified) && (!F.ph || p.has_photo) && (!F.m || (p.match ?? 0) >= 50) && matchesQuery(p, F.q));
     const by = { new: (x, y) => String(y.created_at).localeCompare(String(x.created_at)), match: (x, y) => (y.match ?? -1) - (x.match ?? -1), age_lo: (x, y) => ageOf(x) - ageOf(y), age_hi: (x, y) => ageOf(y) - ageOf(x) };
     if (F.m && F.sort === 'new') list.sort(by.match); else list.sort(by[F.sort] || by.new);
@@ -748,6 +782,8 @@ async function vBrowse() {
     $('#count').textContent = `${list.length} profile${list.length === 1 ? '' : 's'}`;
     $('#cards').innerHTML = list.map(cardHtml).join('') || '<p>No profiles match. Try removing a filter.</p>';
     $('#fl-done').textContent = `Show ${list.length} profile${list.length === 1 ? '' : 's'}`;
+    const idq = String(F.q || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (/^RN\d{4,}$/.test(idq) && S.lastIdOpen !== idq) { const hit = all.find(p => pid(p) === idq); if (hit) { S.lastIdOpen = idq; openProfile(hit); } }
   };
   const panel = $('#fl-panel');
   const toggle = open => { panel.hidden = !open; $('#fl-open').setAttribute('aria-expanded', String(open)); };
@@ -765,7 +801,7 @@ async function vBrowse() {
     const k = e.target.dataset?.k; if (!k) return;
     const clr = { g: () => { $('#fl-g').value = ''; const r = view.querySelector('input[name="fl-g"][value=""]'); r.checked = true; r.dataset.touched = '1'; }, a: () => { $('#fl-a1').value = $('#fl-a2').value = ''; }, h: () => { $('#fl-h1').value = $('#fl-h2').value = ''; },
       ms: () => view.querySelectorAll('input[name="fl-ms"]').forEach(x => { x.checked = false; }), edu: () => { $('#fl-edu').value = ''; }, place: () => { $('#fl-place').value = ''; },
-      comm: () => { $('#fl-comm').value = ''; }, job: () => { $('#fl-job').value = ''; }, v: () => { $('#fl-v').checked = false; }, ph: () => { $('#fl-ph').checked = false; }, m: () => { $('#fl-m').checked = false; } };
+      comm: () => { $('#fl-comm').value = ''; }, maslak: () => { $('#fl-maslak').value = ''; }, namaz: () => { $('#fl-namaz').value = ''; }, tongue: () => { $('#fl-tongue').value = ''; }, job: () => { $('#fl-job').value = ''; }, v: () => { $('#fl-v').checked = false; }, ph: () => { $('#fl-ph').checked = false; }, m: () => { $('#fl-m').checked = false; } };
     clr[k]?.(); draw();
   };
   draw();
@@ -778,6 +814,10 @@ function detailRows(p, keys) {
     return v ? `<dt>${esc(k === 'gender' ? 'Profile of' : LABEL[k] || k)}</dt><dd>${esc(v)}</dd>` : '';
   }).join('');
 }
+function deenRows(p) {
+  const rows = DEEN.filter(k => p[k]).map(k => `<dt>${esc(LABEL[k] || k)}</dt><dd>${esc(p[k])}</dd>`);
+  return rows.length ? `<h3 style="margin:14px 0 6px">Deen and family</h3><dl>${rows.join('')}</dl>` : '';
+}
 function partnerRows(p) {
   return p.preferences ? `<h3 style="margin:14px 0 6px">Partner expectations</h3><p>${esc(p.preferences)}</p>` : '';
 }
@@ -785,9 +825,11 @@ async function openProfile(p) {
   if (!p) return;
   const body = $('#sheet-body');
   body.innerHTML = `<div class="det"><div><img id="det-ph" src="${esc(p.blurred || '')}" alt="Photo of ${esc(p.display_name)}"></div><div>
-    <h2 id="sheet-title">${esc(p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}${tick(p)}</h2>
+    <h2 id="sheet-title">${esc(p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}${idTag(p)}${tick(p)}</h2>
+    ${S.user && !S.admin ? `<button class="small ghost heartbtn${S.short?.has(p.id) ? ' on' : ''}" data-heart="${esc(p.id)}" aria-pressed="${!!S.short?.has(p.id)}">${HEART}<span class="ht">${S.short?.has(p.id) ? 'Shortlisted' : 'Shortlist'}</span></button>` : ''}
     ${p.match != null ? `<p><span class="match${p.match >= 75 ? ' hi' : ''}">${p.match}% match with your preferences</span></p>` : ''}
     <dl>${detailRows(p, ['gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'created_for'])}</dl>
+    ${deenRows(p)}
     ${partnerRows(p)}
     <div class="lock" id="det-c"><span class="spin"></span></div>
     ${S.admin ? '' : `<div class="row" style="margin-top:12px"><button class="small ghost" id="det-rep">Report profile</button><button class="small ghost" id="det-blk">Block</button></div>`}
@@ -854,6 +896,18 @@ function reportForm(p) {
     catch (x) { toast(x.message); }
   };
 }
+async function vShortlist() {
+  if (!S.user) { go('join'); return; }
+  view.innerHTML = '<p class="loading">Loading…</p>';
+  const ids = await api.shortlist(); S.short = new Set(ids);
+  const P = await api.names(ids);
+  const list = ids.map(i => P[i]).filter(p => p && p.status === 'approved');
+  list.forEach(p => { p.match = matchPct(p); });
+  view.innerHTML = `<div class="narrow" style="max-width:900px"><h2>Your shortlist</h2>
+    <p class="hint">Only you see your shortlist. The family isn't told. Tap the heart to remove a profile.</p>
+    ${list.length ? `<div class="grid">${list.map(cardHtml).join('')}</div>` : '<p>No saved profiles yet. Tap the heart on any profile in Browse to save it here.</p>'}</div>`;
+  view.onclick = e => { const c = e.target.closest('.card'); if (c) openProfile(P[c.dataset.id]); };
+}
 async function vInterests() {
   if (!S.user) { go('join'); return; }
   if (!S.me) { go('my'); return; }
@@ -902,7 +956,7 @@ async function vMy() {
     ${sent ? `<div class="panel sent"><h3 style="margin:0 0 6px">Thank you, your biodata is sent</h3><p>The admin will check it. Your profile shows to families once it is approved, and the status above changes to "Approved and visible".</p><p>Meanwhile you can browse profiles. Add an Aadhaar card any time from Edit profile for the verified badge.</p><a class="btn gold" href="#browse">Browse profiles</a></div>` : ''}
     ${p.status === 'pending' && !sent ? '<p class="hint">Your profile shows to families once it is approved.</p>' : ''}
     <div class="panel det" style="margin-top:14px"><div><img src="${esc(p.photo || '')}" alt="Your photo"></div><div>
-      <h3>${esc(p.contact.full_name || p.display_name)}</h3><dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'height_cm', 'city', 'education', 'college', 'profession', 'phone', 'whatsapp'])}</dl>
+      <h3>${esc(p.contact.full_name || p.display_name)}${idTag(p)}</h3><dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'height_cm', 'city', 'education', 'college', 'profession', 'phone', 'whatsapp'])}</dl>
       <p class="hint" style="margin-top:10px">${verifLine}</p></div></div>
     <div class="row"><a class="btn" href="#create">Edit profile</a>
       <button class="ghost" id="hide">${p.status === 'hidden' ? 'Show my profile again' : 'Hide my profile'}</button>
@@ -983,9 +1037,9 @@ async function vAdmin() {
   if (S.tab === 'review') {
     box.innerHTML = pend.length ? `<p class="hint">Tap a profile to open it. If an Aadhaar card was uploaded, check that its name and photo match the profile. Accept approves the profile and gives the Aadhaar verified badge. The Aadhaar picture is deleted either way.</p>
       <div class="list">${pend.map(p => `<details class="rev panel" style="margin:0">
-        <summary><span class="row" style="justify-content:space-between;width:100%"><b>${esc(p.contact.full_name || p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}</b><span class="hint">${p.card ? 'Aadhaar uploaded' : 'No Aadhaar'} · tap to open</span></span></summary>
+        <summary><span class="row" style="justify-content:space-between;width:100%"><b>${esc(p.contact.full_name || p.display_name)}${ageOf(p) ? `, ${ageOf(p)}` : ''}${idTag(p)}</b><span class="hint">${p.card ? 'Aadhaar uploaded' : 'No Aadhaar'} · tap to open</span></span></summary>
         <div class="det" style="margin-top:10px"><div>${p.photo ? `<img src="${esc(p.photo)}" alt="Profile photo">` : ''}</div><div>
-          <dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'dob', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'created_for', 'full_name', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'])}</dl></div></div>
+          <dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'dob', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'maslak', 'namaz', 'hijab_beard', 'quran', 'mother_tongue', 'brothers', 'sisters', 'created_for', 'full_name', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'])}</dl></div></div>
         ${p.card ? `<h3 style="margin:14px 0 6px">Aadhaar card</h3><img class="aadhaar-img" src="${esc(p.card)}" alt="Uploaded Aadhaar card">${p.verification?.aadhaar_last4 ? `<p class="hint">Last 4 digits typed: ${esc(p.verification.aadhaar_last4)}</p>` : ''}` : '<p class="hint" style="margin-top:12px">No Aadhaar uploaded, so Accept approves the profile without the badge.</p>'}
         <div class="row" style="margin-top:12px"><button class="small" data-acc="${esc(p.id)}">Accept</button><input id="n-${esc(p.id)}" placeholder="Reason if rejecting" style="flex:1 1 160px;padding:8px"><button class="small danger" data-rej="${esc(p.id)}">Reject</button></div>
       </details>`).join('')}</div>` : '<p>Nothing to check right now.</p>';
@@ -1097,7 +1151,7 @@ async function route() {
       $('#so-no').onclick = () => go(S.me ? 'browse' : 'home');
       return;
     }
-    ({ home: vHome, join: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules }[h] || vHome)();
+    ({ home: vHome, join: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules, shortlist: vShortlist }[h] || vHome)();
   } catch (err) { view.innerHTML = `<p class="err">Something went wrong: ${esc(err.message)}</p>`; }
 }
 addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'home'; if (h !== CUR) { CUR = h; route(); } });
