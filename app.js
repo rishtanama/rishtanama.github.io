@@ -428,6 +428,7 @@ const tick = p => p.verified ? ' <span class="badge approved" title="Aadhaar che
 
 async function refresh() {
   S.user = await api.user();
+  if (S.user) markKnown();
   S.settings = await api.settings();
   S.admin = S.user ? await api.isAdmin() : false;
   S.paidUntil = S.user ? await api.membership() : null;
@@ -524,25 +525,34 @@ function vHome() {
   <p class="hint">${n} is an independent community platform and is not affiliated with any university.</p>`;
 }
 
-function vJoin(mode = 'up') {
+const KNOWN = 'rn-has-account';
+function knownHere() { try { return localStorage.getItem(KNOWN) === '1'; } catch { return false; } }
+function markKnown() { try { localStorage.setItem(KNOWN, '1'); } catch {} }
+function vJoin(mode = 'up', note = '', email = '') {
   if (S.user) { go(S.me ? 'browse' : 'create'); return; }
+  if (mode === 'smart') mode = knownHere() ? 'in' : 'up';
   view.innerHTML = `<div class="narrow panel">
     <h2>${mode === 'up' ? 'Create a free account' : 'Sign in'}</h2>
     <form id="auth">
-      <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" required>
+      ${note ? `<p class="hint" id="a-note" style="color:var(--green,#0b6b4f)">${esc(note)}</p>` : ''}
+      <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" value="${esc(email)}" required>
       <div style="height:12px"></div>
       <label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required>
       <p class="hint">${mode === 'up' ? 'At least 6 characters.' : ''}</p>
       <p class="err" id="a-err"></p>
       <button type="submit" style="width:100%">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
     </form>
-    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : 'New here? <a href="#join">Create an account</a>'}</p>
+    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : 'New here? <a href="#signup">Create an account</a>'}</p>
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
   $('#auth').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#auth button'); b.disabled = true; $('#a-err').textContent = '';
-    try { const em = $('#a-email').value, pw = $('#a-pass').value; mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); await refresh(); go(S.me ? 'browse' : 'create'); }
-    catch (err) { $('#a-err').textContent = err.message; b.disabled = false; }
+    const em = $('#a-email').value, pw = $('#a-pass').value;
+    try { mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); markKnown(); await refresh(); go(S.me ? 'browse' : 'create'); }
+    catch (err) {
+      if (mode === 'up' && /already/i.test(err.message || '')) { markKnown(); history.replaceState(null, '', '#login'); CUR = 'login'; vJoin('in', 'This email already has an account. Please sign in.', em); setTimeout(() => { const pp = $('#a-pass'); if (pp) pp.focus(); }); return; }
+      $('#a-err').textContent = err.message; b.disabled = false;
+    }
   });
 }
 
@@ -701,7 +711,7 @@ function lockNote() {
 }
 async function vBrowse() {
   if (!S.user) {
-    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>Profiles are shown only to families who have added their own biodata. It is free.</p><div class="row"><a class="btn gold" href="#join">Create account</a><a class="btn ghost" href="#login">Sign in</a></div></div>`;
+    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>Profiles are shown only to families who have added their own biodata. It is free.</p><div class="row">${knownHere() ? '<a class="btn gold" href="#login">Sign in</a><a class="btn ghost" href="#signup">Create account</a>' : '<a class="btn gold" href="#signup">Create account</a><a class="btn ghost" href="#login">Sign in</a>'}</div></div>`;
     return;
   }
   view.innerHTML = '<p class="loading">Loading profiles…</p>';
@@ -1151,7 +1161,7 @@ async function route() {
       $('#so-no').onclick = () => go(S.me ? 'browse' : 'home');
       return;
     }
-    ({ home: vHome, join: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules, shortlist: vShortlist }[h] || vHome)();
+    ({ home: vHome, join: () => vJoin('smart'), signup: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules, shortlist: vShortlist }[h] || vHome)();
   } catch (err) { view.innerHTML = `<p class="err">Something went wrong: ${esc(err.message)}</p>`; }
 }
 addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'home'; if (h !== CUR) { CUR = h; route(); } });
