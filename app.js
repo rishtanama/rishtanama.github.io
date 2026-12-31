@@ -539,15 +539,21 @@ function vJoin(mode = 'up', note = '', email = '') {
       <div style="height:12px"></div>
       <label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required>
       <p class="hint">${mode === 'up' ? 'At least 6 characters.' : ''}</p>
+      ${mode === 'up' ? '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="a-site">Leave this empty</label><input id="a-site" tabindex="-1" autocomplete="off"></div>' : ''}
       <p class="err" id="a-err"></p>
       <button type="submit" style="width:100%">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
     </form>
     <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : 'New here? <a href="#signup">Create an account</a>'}</p>
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
+  const shownAt = Date.now();
   $('#auth').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#auth button'); b.disabled = true; $('#a-err').textContent = '';
     const em = $('#a-email').value, pw = $('#a-pass').value;
+    if (mode === 'up') {
+      const trap = $('#a-site'); if (trap && trap.value) { await new Promise(r => setTimeout(r, 1500)); $('#a-err').textContent = 'Something went wrong. Please try again later.'; b.disabled = false; return; }
+      if (Date.now() - shownAt < 2500) { $('#a-err').textContent = 'That was very fast. Please check your email and password, then tap Create account again.'; b.disabled = false; return; }
+    }
     try { mode === 'up' ? await api.signUp(em, pw) : await api.signIn(em, pw); markKnown(); await refresh(); go(S.me ? 'browse' : 'create'); }
     catch (err) {
       if (mode === 'up' && /already/i.test(err.message || '')) { markKnown(); history.replaceState(null, '', '#login'); CUR = 'login'; vJoin('in', 'This email already has an account. Please sign in.', em); setTimeout(() => { const pp = $('#a-pass'); if (pp) pp.focus(); }); return; }
