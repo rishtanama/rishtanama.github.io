@@ -35,15 +35,8 @@ const FIELDS = [
   { k: 'native_place', l: 'Native place' },
   { k: 'family', l: 'Family', t: 'area', wide: 1 },
   { k: 'about', l: 'About', t: 'area', wide: 1 },
-  { sec: 'Partner expectations (optional)', note: 'Fill in what matters to you. Browse then shows how well each profile matches, in percent.' },
-  { k: 'p_age_min', l: 'Partner age from', t: 'age', pk: 'age_min' },
-  { k: 'p_age_max', l: 'Partner age to', t: 'age', pk: 'age_max' },
-  { k: 'p_height_min', l: 'Partner height at least', t: 'height', pk: 'height_min' },
-  { k: 'p_marital', l: 'Marital status', t: 'select', pk: 'marital', o: [['never', 'Never married only'], ['any', 'Any is fine']] },
-  { k: 'p_education', l: 'Education', t: 'select', pk: 'education', o: [['grad', 'Graduate or above'], ['pg', 'Postgraduate or above'], ['any', 'Any is fine']] },
-  { k: 'p_places', l: 'Preferred cities or states', pk: 'places', hint: 'Separate with commas, for example: Delhi, Hyderabad, Maharashtra' },
-  { k: 'p_community', l: 'Preferred community or sect', pk: 'community' },
-  { k: 'preferences', l: 'Anything else you expect', t: 'area', wide: 1 },
+  { sec: 'Partner expectations (optional)' },
+  { k: 'preferences', l: 'What are you looking for in a partner?', t: 'area', wide: 1, hint: 'Write in your own words, for example: age 24 to 30, graduate, from Delhi or Hyderabad, never married. Browse then shows a match % on each profile.' },
   { sec: 'Contact (shown only after both families say yes)' },
   { k: 'phone', l: 'Phone', t: 'tel', req: 1 },
   { k: 'whatsapp', l: 'WhatsApp', t: 'tel' },
@@ -107,15 +100,15 @@ function sampleCard() {
 <text x="200" y="152" font-size="16" text-anchor="middle" fill="#5f6b5f" font-family="sans-serif">(demo only)</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
-const PARTNER = [
-  { age_min: 25, age_max: 32, height_min: 168, marital: 'never', education: 'grad', places: 'Hyderabad, Telangana' },
-  { age_min: 25, age_max: 31, education: 'grad', places: 'Maharashtra' },
-  null,
-  { age_min: 24, age_max: 30, marital: 'never' },
-  { age_min: 22, age_max: 28, height_min: 155, marital: 'never', education: 'grad', places: 'Telangana, Maharashtra' },
-  { age_min: 23, age_max: 29, education: 'pg' },
-  null,
-  { age_min: 22, age_max: 28, places: 'Hyderabad' },
+const PREFS = [
+  'Age 25 to 32, graduate, never married, from Hyderabad or Telangana.',
+  'Age 25 to 31, graduate, from Maharashtra.',
+  'Educated, family-minded partner.',
+  'Age 24 to 30, never married.',
+  'Age 22 to 28, graduate, never married, from Telangana or Maharashtra.',
+  'Age 23 to 29, postgraduate.',
+  '',
+  'Age 22 to 28, from Hyderabad.',
 ];
 function seed() {
   const S = [
@@ -138,7 +131,7 @@ function seed() {
     db.profiles[id] = { id, status: i === 3 ? 'pending' : 'approved', created_for: g === 'female' ? 'Daughter' : 'Son', display_name: n.split(' ')[0], gender: g,
       birth_year: y, height_cm: h, marital_status: 'Never married', religion: rel, community: '', education: edu, college: COL[i], profession: job, income: '',
       city, state: st, native_place: city, family: 'Father in business, mother homemaker, one younger sibling.', about: 'Sample profile for the demo.',
-      preferences: 'Educated, family-minded partner.', partner: PARTNER[i], has_photo: true, verified: [0, 4, 5, 6].includes(i), consent_at: new Date().toISOString(), admin_note: null, created_at: new Date(Date.now() - i * 864e5).toISOString() };
+      preferences: PREFS[i], partner: null, has_photo: true, verified: [0, 4, 5, 6].includes(i), consent_at: new Date().toISOString(), admin_note: null, created_at: new Date(Date.now() - i * 864e5).toISOString() };
     db.contacts[id] = { profile_id: id, full_name: n, dob: `${y}-0${(i % 9) + 1}-1${i}`, phone: `+91 90000 0000${i}`, whatsapp: `+91 90000 0000${i}`, email: '', guardian_name: 'Sample parent', guardian_phone: `+91 80000 0000${i}` };
     db.photos[id] = { clear: avatar(g, hue, false), blur: avatar(g, hue, true) };
   });
@@ -151,7 +144,7 @@ function seed() {
   return db;
 }
 function makeDemo() {
-  const KEY = 'mm-demo-v10';
+  const KEY = 'mm-demo-v11';
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { }
   if (!db) db = seed();
@@ -553,7 +546,6 @@ function readForm() {
 function vCreate() {
   if (!S.user) { go('join'); return; }
   const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact } : null);
-  if (cur && cur.partner && !S.draft) FIELDS.filter(f => f.pk).forEach(f => { if (cur.partner[f.pk] != null) cur[f.k] = cur.partner[f.pk]; });
   const vf = S.me?.verification;
   S.photo = null; S.card = null; S.selfie = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
@@ -602,7 +594,6 @@ async function saveProfile(e) {
   if (miss.length) { err.textContent = 'Please fill: ' + miss.join(', '); return; }
   const by = Number(v.birth_year);
   if (!(by > 1940 && by <= YEAR - 18)) { err.textContent = 'Please check the birth year.'; return; }
-  if (v.p_age_min && v.p_age_max && +v.p_age_min > +v.p_age_max) { err.textContent = 'Please check the partner age range.'; return; }
   const leaks = contactInText(v);
   if (leaks.length) { err.textContent = `Please remove phone numbers, emails and links from: ${leaks.join(', ')}. Families see contact details only after both sides accept an interest.`; return; }
   if (!$('#c1').checked || !$('#c3').checked) { err.textContent = 'Please tick both consent boxes.'; return; }
@@ -618,9 +609,7 @@ async function saveProfile(e) {
   const pub = {}, priv = {};
   PUB.forEach(k => pub[k] = v[k] || null); PRIV.forEach(k => priv[k] = v[k] || null);
   pub.birth_year = by; pub.height_cm = v.height_cm ? Number(v.height_cm) : null;
-  const partner = {};
-  FIELDS.filter(f => f.pk).forEach(f => { const x = v[f.k]; if (x) partner[f.pk] = ['age', 'height'].includes(f.t) ? Number(x) : x; });
-  pub.partner = Object.keys(partner).length ? partner : null;
+  pub.partner = null;
   const b = $('#pf-save'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
   try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = S.selfie = null; S.draft = null; await refresh(); S.justSent = true; toast('Sent for approval'); go('my'); }
   catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = 'Send for approval'; }
@@ -628,22 +617,32 @@ async function saveProfile(e) {
 
 // Stops phone numbers, emails and links being typed into the public boxes
 const CONTACT_RE = /(\d[\s\-().+]*){7,}|[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/|www\.|wa\.me|t\.me|instagram\.com|\binsta(gram)?\s*(id|:)|\bfb\.com/i;
-const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'p_places', 'p_community'];
+const PUB_TEXT = ['display_name', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences'];
 function contactInText(v) { return PUB_TEXT.filter(k => v[k] && CONTACT_RE.test(String(v[k]))).map(k => LABEL[k] || k); }
 // How well profile p fits my partner expectations, as a percent (null if I set none)
 const PG_RE = /\b(m\.?\s?(sc|a|com|tech|ba|ca|ed|pharm|phil|s|d)|mba|mca|md|ms|phd|ph\.?d|llm|mds|post\s?grad)/i;
 const GRAD_RE = /\b(b\.?\s?(sc|a|com|tech|e|ed|pharm|ba|ca|ds|ams|ums|hms)|mbbs|bds|llb|grad|degree|alim|engineer)/i;
 function eduLevel(t) { t = String(t || ''); return PG_RE.test(t) ? 2 : GRAD_RE.test(t) ? 1 : 0; }
+const SKIP = new Set(('and the with from for who should must any also good nice family partner like looking prefer preferred want wanted age aged years year yrs ideally someone person girl boy bride groom '
+  + 'educated religious practising practicing deendar pious kind caring understanding respectful honest homely loving simple well settled working job city state '
+  + 'or aur ho wali wala wale ki ka ke se hona chahiye mein ya bhi koi ek acha achha achi achhi').split(' '));
+// How well profile p fits what I wrote in "What are you looking for in a partner?", as a percent (null if I wrote nothing).
+// It is a rough guide: it checks an age range like "24 to 30", education words, "never married", and the other words I wrote.
 function matchPct(p, me = S.me) {
-  const w = me?.partner; if (!w) return null;
-  let have = 0, got = 0; const a = ageOf(p);
-  const add = (ok, wt = 1) => { have += wt; if (ok) got += wt; };
-  if (w.age_min || w.age_max) add(!!a && (!w.age_min || a >= w.age_min) && (!w.age_max || a <= w.age_max), 2);
-  if (w.height_min) add(!!p.height_cm && p.height_cm >= w.height_min - 2);
-  if (w.marital === 'never') add(p.marital_status === 'Never married');
-  if (w.education && w.education !== 'any') add(eduLevel(p.education) >= (w.education === 'pg' ? 2 : 1), 1.5);
-  if (w.places) { const pl = w.places.split(',').map(x => x.trim().toLowerCase()).filter(Boolean); if (pl.length) add(pl.some(x => [p.city, p.state, p.native_place].join(' ').toLowerCase().includes(x)), 1.5); }
-  if (w.community) add(String(p.community || '').toLowerCase().includes(w.community.trim().toLowerCase()));
+  const t = String(me?.preferences || '').toLowerCase(); if (!t.trim()) return null;
+  let have = 0, got = 0; const add = (ok, wt = 1) => { have += wt; if (ok) got += wt; };
+  const ages = t.match(/(\d{2})\s*(?:-|–|to|se|and)\s*(\d{2})/);
+  if (ages) { const a = ageOf(p), lo = Math.min(+ages[1], +ages[2]), hi = Math.max(+ages[1], +ages[2]); add(!!a && a >= lo && a <= hi, 2); }
+  if (/post\s?grad|\bpg\b|master/.test(t)) add(eduLevel(p.education) >= 2, 1.5);
+  else if (/grad|degree|educated/.test(t)) add(eduLevel(p.education) >= 1, 1.5);
+  if (/never\s*married|unmarried|first\s*marriage/.test(t)) add(p.marital_status === 'Never married');
+  const hay = searchHay(p);
+  // Each comma-separated part counts once, and words joined by "or" are alternatives ("Delhi or Hyderabad").
+  t.replace(/(\d{2})\s*(?:-|–|to|se|and)\s*(\d{2})/g, ' ').replace(/post\s?graduate|graduate|never\s*married|unmarried|first\s*marriage/g, ' ')
+    .split(/[,.;\n]|\band\b|\baur\b/).forEach(part => {
+      const words = part.split(/[^a-z\u0900-\u097f]+/).filter(w => w.length >= 3 && !SKIP.has(w) && w !== 'or');
+      if (words.length) add(words.some(w => hay.includes(norm(w))));
+    });
   return have ? Math.round(got / have * 100) : null;
 }
 // Keyword search: every word must appear somewhere, ignoring case, dots and spaces (so "btech" finds "B.Tech")
@@ -694,7 +693,7 @@ async function vBrowse() {
       <div><label for="fl-a2">Age to</label><input id="fl-a2" type="number" inputmode="numeric" value="${esc(F.a2 || '')}"></div>
       <div><label for="fl-q">Search</label><input id="fl-q" type="search" placeholder="City, degree, job, college…" value="${esc(F.q || '')}"></div>
       <label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-v"${F.v ? ' checked' : ''}> Aadhaar verified only</label>
-      ${S.me?.partner ? `<label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-m"${F.m ? ' checked' : ''}> Match my preferences</label>` : `<p class="hint" style="margin:0 0 10px"><a href="#create">Set your partner preferences</a> to see a match % on each profile.</p>`}
+      ${S.me?.preferences ? `<label class="check" style="margin:0 0 10px"><input type="checkbox" id="fl-m"${F.m ? ' checked' : ''}> Match my preferences</label>` : `<p class="hint" style="margin:0 0 10px"><a href="#create">Write what you look for in a partner</a> to see a match % on each profile.</p>`}
     </div>
     <p class="hint" id="count"></p><div class="grid" id="cards"></div>`;
   $('#fl-g').value = F.g;
@@ -717,15 +716,7 @@ function detailRows(p, keys) {
   }).join('');
 }
 function partnerRows(p) {
-  const w = p.partner || {}, rows = [];
-  if (w.age_min || w.age_max) rows.push(['Age', `${w.age_min || 18} to ${w.age_max || 'any'}`]);
-  if (w.height_min) rows.push(['Height at least', heightLabel(w.height_min)]);
-  if (w.marital === 'never') rows.push(['Marital status', 'Never married']);
-  if (w.education && w.education !== 'any') rows.push(['Education', w.education === 'pg' ? 'Postgraduate or above' : 'Graduate or above']);
-  if (w.places) rows.push(['Cities or states', w.places]);
-  if (w.community) rows.push(['Community', w.community]);
-  if (p.preferences) rows.push(['Also expects', p.preferences]);
-  return rows.length ? `<h3 style="margin:14px 0 6px">Partner expectations</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+  return p.preferences ? `<h3 style="margin:14px 0 6px">Partner expectations</h3><p>${esc(p.preferences)}</p>` : '';
 }
 async function openProfile(p) {
   if (!p) return;
@@ -1022,7 +1013,14 @@ async function route() {
   const h = here();
   nav(); scrollTo(0, 0);
   try {
-    if (h === 'logout') { await api.signOut(); await refresh(); go('home'); return; }
+    if (h === 'logout') {
+      if (!S.user) { go('home'); return; }
+      view.innerHTML = `<div class="narrow panel"><h2>Sign out of ${esc(S.settings.site_name)}?</h2><p>You can sign in again any time with your email and password.</p>
+        <div class="row" style="margin-top:12px"><button id="so-yes">Yes, sign out</button><button class="ghost" id="so-no">Cancel</button></div></div>`;
+      $('#so-yes').onclick = async () => { await api.signOut(); await refresh(); toast('Signed out'); go('home'); };
+      $('#so-no').onclick = () => go(S.me ? 'browse' : 'home');
+      return;
+    }
     ({ home: vHome, join: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules }[h] || vHome)();
   } catch (err) { view.innerHTML = `<p class="err">Something went wrong: ${esc(err.message)}</p>`; }
 }
