@@ -165,3 +165,5 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .authtabs a{text-align:center;padding:10px;border-radius:10px;font-weight:700;text-decoration:none;color:var(--ink,#1c2b24)}
 .authtabs a.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);color:var(--green,#0b6b4f)}
 .firsttime{background:#fff7df;border:1px solid #ecd9a0;border-radius:12px;padding:10px 12px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+.vrows{margin-top:12px;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}

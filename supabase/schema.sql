@@ -538,3 +538,28 @@ revoke execute on function public.feedback_guard() from public, anon, authentica
 alter table public.profiles add column if not exists income_private boolean not null default false;
 alter table public.profiles add column if not exists caste_no_bar boolean not null default false;
 alter table public.contacts add column if not exists income text;
+
+-- Phone and email verified flags (Jan 1). Only the admin can set them; profiles_guard keeps them for members.
+alter table public.profiles add column if not exists email_verified boolean not null default false;
+alter table public.profiles add column if not exists phone_verified boolean not null default false;
+create or replace function public.profiles_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_admin() then new.updated_at := now(); return new; end if;
+  if public.has_contact_text(concat_ws(' ', new.display_name, new.community, new.education, new.college,
+       new.profession, new.income, new.city, new.state, new.native_place, new.family, new.about, new.preferences,
+       new.partner->>'places', new.partner->>'community', new.brothers, new.sisters)) then
+    raise exception 'Please remove phone numbers, emails and links from your profile text.';
+  end if;
+  if tg_op = 'INSERT' then
+    new.status := 'pending'; new.admin_note := null; new.verified := false; new.created_at := now();
+    new.email_verified := false; new.phone_verified := false;
+  else
+    if new.status <> 'hidden' then new.status := 'pending'; end if;
+    new.admin_note := old.admin_note; new.verified := old.verified; new.created_at := old.created_at;
+    new.email_verified := old.email_verified; new.phone_verified := old.phone_verified;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+revoke execute on function public.profiles_guard() from public, anon, authenticated;

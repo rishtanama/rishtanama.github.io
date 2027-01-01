@@ -264,6 +264,7 @@ function makeDemo() {
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
       },
       async setStatus(id, status, note) { if (!admin()) throw Error('Admins only.'); Object.assign(db.profiles[id], { status, admin_note: note || null }); save(); },
+      async setFlag(id, field, yes) { if (!admin()) throw Error('Admins only.'); if (!['phone_verified', 'email_verified'].includes(field)) return; db.profiles[id][field] = !!yes; save(); },
       async setVerified(id, yes) {
         if (!admin()) throw Error('Admins only.');
         db.profiles[id].verified = !!yes; delete db.cards[id];
@@ -402,6 +403,7 @@ async function makeLive() {
         return rows.map(r => ({ ...r, contact: cm[r.id] || {}, photo: urls[r.id] || null, verification: vm[r.id] || null, card: cards[r.id] || null }));
       },
       async setStatus(id, status, note) { ok(await sb.from('profiles').update({ status, admin_note: note || null }).eq('id', id)); },
+      async setFlag(id, field, yes) { if (!['phone_verified', 'email_verified'].includes(field)) return; ok(await sb.from('profiles').update({ [field]: !!yes }).eq('id', id)); },
       async setVerified(id, yes) {
         ok(await sb.from('profiles').update({ verified: !!yes }).eq('id', id));
         await sb.storage.from('aadhaar').remove([`${id}/card.jpg`, `${id}/selfie.jpg`]);
@@ -448,7 +450,7 @@ const fmtDate = d => d === 'infinity' ? 'always' : d ? new Date(d).toLocaleDateS
 const statusText = { pending: 'Waiting for approval', approved: 'Approved and visible', rejected: 'Not approved', hidden: 'Hidden by you', confirmed: 'Confirmed' };
 const pid = p => p?.profile_no ? 'RN' + (1000 + Number(p.profile_no)) : '';
 const idTag = p => pid(p) ? ` <span class="pid">${pid(p)}</span>` : '';
-const tick = p => p.verified ? ' <span class="badge approved" title="Aadhaar checked by the admin">Aadhaar verified</span>' : '';
+const tick = p => (p.verified ? ' <span class="badge approved" title="Aadhaar checked by the admin">Aadhaar verified</span>' : '') + (p.phone_verified ? ' <span class="badge approved">Phone verified</span>' : '') + (p.email_verified ? ' <span class="badge approved">Email verified</span>' : '');
 
 async function refresh() {
   S.user = await api.user();
@@ -1063,6 +1065,9 @@ function helpBody() {
 }
 function openHelp() { $('#sheet-body').innerHTML = `<h2 id="sheet-title">Help</h2>${helpBody()}`; $('#sheet').hidden = false; $('#sheet-close').focus(); }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-help]')) { e.preventDefault(); openHelp(); } });
+function vfButtons(q) {
+  return ['phone_verified', 'email_verified'].map(f => `<button class="small ghost" data-flag="${f}" data-fid="${esc(q.id)}" data-val="${q[f] ? '0' : '1'}">${q[f] ? 'Undo ' : 'Mark '}${f === 'phone_verified' ? 'phone' : 'email'} verified</button>`).join('');
+}
 const FB_KINDS = { suggestion: 'Suggestion', feature: 'New feature idea', problem: 'Something is not working', other: 'Other' };
 function openSuggest() {
   const body = $('#sheet-body');
@@ -1145,7 +1150,11 @@ async function vMy() {
     ${sec('Family and about you', 'f-family', dl(['family', 'about']))}
     ${sec('Deen and family', 'f-maslak', deen ? `<dl style="margin-top:10px">${deen}</dl>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
     ${sec('Partner expectations', 'f-preferences', p.preferences ? `<p style="margin-top:10px;white-space:pre-wrap">${esc(p.preferences)}</p>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
-    ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + '<p class="hint">Shown only after both families say yes.</p>')}
+    ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + `<div class="vrows">
+        <div class="row" style="justify-content:space-between;align-items:center"><span>Phone ${p.phone_verified ? '<span class="badge approved">Verified</span>' : '<span class="badge pending">Not verified yet</span>'}</span>${p.phone_verified ? '' : '<button class="small ghost" type="button" disabled>Verify phone (coming soon)</button>'}</div>
+        <div class="row" style="justify-content:space-between;align-items:center"><span>Email ${p.email_verified ? '<span class="badge approved">Verified</span>' : '<span class="badge pending">Not verified yet</span>'}</span>${p.email_verified ? '' : '<button class="small ghost" type="button" disabled>Verify email (coming soon)</button>'}</div>
+        <p class="hint">We will ask you to verify your phone and email soon. Verified profiles show a badge.</p></div>
+      <p class="hint">Contact details are shown only after both families say yes.</p>`)}
     ${account}
     <div class="panel"><h3>Privacy</h3>
       <div class="row"><button class="ghost" id="hide">${p.status === 'hidden' ? 'Show my profile again' : 'Hide my profile'}</button>
@@ -1267,7 +1276,7 @@ async function vAdmin() {
   } else if (S.tab === 'log') {
     box.innerHTML = views.length ? `<p class="hint">Who opened whose phone number, newest first. If one member opens many numbers, check their profile.</p><div class="list">${views.map(v => `<div class="row" style="justify-content:space-between"><span><b>${esc(v.viewer_name || 'Member')}</b> opened ${esc(v.target_name || 'a profile')}</span><span class="hint">${fmtDate(v.viewed_at)}</span></div>`).join('')}</div>` : '<p>No numbers opened yet.</p>';
   } else if (S.tab === 'all') {
-    box.innerHTML = `<div class="list">${profiles.map(p => profItem(p, q => q.status === 'approved' ? `<button class="small ghost" data-hide="${esc(q.id)}">Take down</button>` : q.status !== 'pending' ? `<button class="small" data-ok="${esc(q.id)}">Approve</button>` : '')).join('')}</div>`;
+    box.innerHTML = `<div class="list">${profiles.map(p => profItem(p, q => vfButtons(q) + (q.status === 'approved' ? `<button class="small ghost" data-hide="${esc(q.id)}">Take down</button>` : q.status !== 'pending' ? `<button class="small" data-ok="${esc(q.id)}">Approve</button>` : ''))).join('')}</div>`;
   } else {
     const s = S.settings;
     box.innerHTML = `<form id="setf" class="form narrow" style="max-width:640px">
@@ -1300,6 +1309,7 @@ async function vAdmin() {
       else if (d.down) { await api.admin.setStatus(d.down, 'rejected', 'Taken down after a report'); await api.admin.closeReport(d.rid); }
       else if (d.close) await api.admin.closeReport(d.close);
       else if (d.fbdone) await api.admin.feedbackDone(d.fbdone);
+      else if (d.flag) await api.admin.setFlag(d.fid, d.flag, d.val === '1');
       else if (d.pay) await api.admin.decide(d.pay, true);
       else if (d.unpay) await api.admin.decide(d.unpay, false);
       else return;
