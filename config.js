@@ -7,4 +7,6 @@ window.SITE_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_OmvitzUaXqY3vvD0S3rzqQ_ZmAnC5k3",
   // Cloudflare Turnstile site key (public). Empty = no "I am human" check.
   TURNSTILE_SITE_KEY: "0x4AAAAAAHLNXBgQsrEU2H6a",
+  // WhatsApp number for the Help button, with country code (for example 919876543210). Empty = no WhatsApp button.
+  HELP_WHATSAPP: "9187238354",
 };

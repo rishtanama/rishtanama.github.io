@@ -153,3 +153,10 @@ dt{color:var(--soft);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
 .heart svg,.heartbtn svg{width:20px;height:20px;fill:none;stroke:#b33a3a;stroke-width:2}
 .heart.on svg,.heartbtn.on svg{fill:#b33a3a}
 .heartbtn{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px}
+
+.mytop{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:start}
+.myphoto{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.myphoto img,.myph{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;background:var(--mint);border:2px solid var(--line)}
+.mysec h3,.acct h3{font-size:17px}
+.acct-pw summary{cursor:pointer;color:var(--green,#0b6b4f);font-weight:600;margin-top:6px}
+@media (max-width:520px){.mytop{grid-template-columns:96px 1fr;gap:12px}}

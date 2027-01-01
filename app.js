@@ -186,6 +186,7 @@ function makeDemo() {
       if (!u) throw Error('Email or password is wrong.'); db.session = u.id; save();
     },
     async signOut() { db.session = null; save(); },
+    async changePassword(pw) { const u = me(); if (!u) throw Error('Please sign in again.'); const x = db.users.find(y => y.id === u.id); if (x) x.pw = pw; save(); },
     async settings() { return { ...db.settings }; },
     async saveSettings(s) { if (!admin()) throw Error('Admins only.'); Object.assign(db.settings, s); save(); },
     async isAdmin() { return admin(); },
@@ -311,6 +312,7 @@ async function makeLive() {
     },
     async signIn(email, pw, captchaToken) { ok(await sb.auth.signInWithPassword({ email: email.trim(), password: pw, options: captchaToken ? { captchaToken } : {} })); },
     async signOut() { await sb.auth.signOut(); },
+    async changePassword(pw) { ok(await sb.auth.updateUser({ password: pw })); },
     async settings() { return ok(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(s) { ok(await sb.from('settings').update(s).eq('id', 1)); },
     isAdmin,
@@ -641,6 +643,7 @@ function vCreate() {
     </form></div>`;
   $('#f-dob').addEventListener('change', e => { if (e.target.value) $('#f-birth_year').value = e.target.value.slice(0, 4); });
   $('#pf').addEventListener('input', e => { if (e.target.id?.startsWith('v-')) return; S.draft = readForm(); window.claude?.hot?.snapshot?.(() => ({ draft: S.draft })); });
+  if (S.focus) { const el = document.getElementById(S.focus); S.focus = null; if (el) setTimeout(() => { if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); try { el.focus({ preventScroll: true }); } catch {} }, 60); }
   $('#f-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; const pair = await photoPair(f).catch(() => null); if (!pair) return toast('That photo could not be opened.');
     S.photo = pair; $('#photo-prev').innerHTML = `<img src="${await blobToUrl(pair.clear)}" alt="Clear photo"><img src="${await blobToUrl(pair.blur)}" alt="Blurred photo members see">`; };
   const shrink = async (f, key) => { if (!f) { S[key] = null; return; } try { S[key] = await scaled(await loadImg(f), 1400, 0.85); } catch { S[key] = null; toast('That picture could not be opened.'); } };
@@ -980,6 +983,14 @@ function openRules() {
   $('#sheet').hidden = false; $('#sheet-close').focus();
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rules]')) { e.preventDefault(); openRules(); } });
+const HELP_WA = String(CFG.HELP_WHATSAPP || '').replace(/\D/g, '');
+function helpBody() {
+  const wa = HELP_WA ? `https://wa.me/${HELP_WA.length === 10 ? '91' + HELP_WA : HELP_WA}?text=${encodeURIComponent('Assalamu alaikum, I need help with Rishtanama.')}` : '';
+  return `<p>Stuck somewhere, or something not working? ${wa ? 'Message us on WhatsApp and we will sort it out.' : 'Send us a message and we will sort it out.'}</p>
+    <div class="row">${wa ? `<a class="btn gold" href="${wa}" target="_blank" rel="noopener">Chat with us on WhatsApp</a>` : ''}<button class="ghost" data-suggest="1" type="button">Send a suggestion</button></div>`;
+}
+function openHelp() { $('#sheet-body').innerHTML = `<h2 id="sheet-title">Help</h2>${helpBody()}`; $('#sheet').hidden = false; $('#sheet-close').focus(); }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-help]')) { e.preventDefault(); openHelp(); } });
 const FB_KINDS = { suggestion: 'Suggestion', feature: 'New feature idea', problem: 'Something is not working', other: 'Other' };
 function openSuggest() {
   const body = $('#sheet-body');
@@ -1013,24 +1024,64 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 async function vMy() {
   if (!S.user) { go('join'); return; }
   const p = S.me; const sent = S.justSent; S.justSent = false;
-  if (!p) { view.innerHTML = `<div class="narrow panel"><h2>No profile yet</h2><p>Add your biodata so families can find you, and so you can see theirs.</p><a class="btn gold" href="#create">Add your biodata</a></div>`; return; }
-  const vf = p.verification;
+  const account = `<div class="panel acct">
+      <h3>Account and sign-in</h3>
+      <dl><dt>Email</dt><dd>${esc(S.user.email || '')}</dd></dl>
+      <p class="hint">You sign in with this email. To use a different email, send a suggestion from the link at the bottom of the page.</p>
+      <details class="acct-pw"><summary>Change password</summary>
+        <form id="pwf" class="form" style="grid-template-columns:1fr;margin-top:10px" novalidate>
+          <div><label for="pw1">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="6"></div>
+          <div><label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" minlength="6"></div>
+          <label class="check"><input type="checkbox" id="pw-show"> Show password</label>
+          <p class="err" id="pw-err"></p>
+          <button type="submit">Save new password</button>
+        </form></details>
+      <div class="row" style="margin-top:10px"><a class="btn ghost" href="#logout">Sign out</a></div>
+    </div>
+    <div class="panel"><h3>Help</h3>${helpBody()}</div>`;
+  if (!p) {
+    view.innerHTML = `<div class="narrow" style="max-width:820px"><h2>My profile</h2>
+      <div class="panel"><h3>No biodata yet</h3><p>Add your biodata so families can find you, and so you can see theirs. It takes about 2 minutes.</p><a class="btn gold" href="#create">Add your biodata</a></div>
+      ${account}</div>`;
+    wirePw(); return;
+  }
+  const vf = p.verification, c = p.contact || {};
   const verifLine = p.verified ? '<span class="badge approved">Aadhaar verified</span>'
     : vf?.has_file ? 'Aadhaar sent, waiting for the admin to check it.'
-    : 'Not verified. <a href="#create">Add a masked Aadhaar</a> for a verified badge (optional).';
+    : 'Not verified yet. <a href="#create" data-focus="v-card">Add a masked Aadhaar</a> for the verified badge (optional).';
+  const sec = (title, focus, body) => body ? `<div class="panel mysec"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${title}</h3><a class="small btn ghost" href="#create" data-focus="${focus}">Edit</a></div>${body}</div>` : '';
+  const dl = keys => { const r = detailRows({ ...p, ...c }, keys); return r ? `<dl style="margin-top:10px">${r}</dl>` : ''; };
+  const deen = DEEN.filter(k => p[k]).map(k => `<dt>${esc(showLabel(k))}</dt><dd>${esc(p[k])}</dd>`).join('');
   view.innerHTML = `<div class="narrow" style="max-width:820px">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Your profile</h2><span class="badge ${esc(p.status)}">${esc(statusText[p.status] || p.status)}</span></div>
+    <h2>My profile</h2>
     ${p.status === 'rejected' && p.admin_note ? `<div class="note"><b>Note from the admin:</b> ${esc(p.admin_note)}</div>` : ''}
-    ${sent ? `<div class="panel sent"><h3 style="margin:0 0 6px">Thank you, your biodata is sent</h3><p>The admin will check it. Your profile shows to families once it is approved, and the status above changes to "Approved and visible".</p><p>Meanwhile you can browse profiles. Add an Aadhaar card any time from Edit profile for the verified badge.</p><a class="btn gold" href="#browse">Browse profiles</a></div>` : ''}
-    ${p.status === 'pending' && !sent ? '<p class="hint">Your profile shows to families once it is approved.</p>' : ''}
-    <div class="panel det" style="margin-top:14px"><div><img src="${esc(p.photo || '')}" alt="Your photo"></div><div>
-      <h3>${esc(p.contact.full_name || p.display_name)}${idTag(p)}</h3><dl>${detailRows({ ...p, ...p.contact }, ['gender', 'birth_year', 'height_cm', 'city', 'education', 'college', 'profession', 'phone', 'whatsapp'])}</dl>
-      <p class="hint" style="margin-top:10px">${verifLine}</p></div></div>
-    <div class="row"><a class="btn" href="#create">Edit profile</a>
-      <button class="ghost" id="hide">${p.status === 'hidden' ? 'Show my profile again' : 'Hide my profile'}</button>
+    ${sent ? `<div class="panel sent"><h3 style="margin:0 0 6px">Thank you, your biodata is sent</h3><p>The admin will check it. Your profile shows to families once it is approved, and the status below changes to "Approved and visible".</p><p>Meanwhile you can browse profiles. Add an Aadhaar card any time from Edit profile for the verified badge.</p><a class="btn gold" href="#browse">Browse profiles</a></div>` : ''}
+    <div class="panel mytop">
+      <div class="myphoto">${p.photo ? `<img src="${esc(p.photo)}" alt="Your photo">` : '<div class="myph" aria-hidden="true"></div>'}
+        <a class="small btn ghost" href="#create" data-focus="f-photo">${p.photo ? 'Change photo' : 'Add a photo'}</a></div>
+      <div>
+        <h3 style="margin:0">${esc(c.full_name || p.display_name)}${idTag(p)}</h3>
+        <p style="margin:8px 0"><span class="badge ${esc(p.status)}">${esc(statusText[p.status] || p.status)}</span></p>
+        ${p.status === 'pending' && !sent ? '<p class="hint">Your profile shows to families once the admin approves it.</p>' : ''}
+        <p class="hint">${verifLine}</p>
+        <p class="hint">Members see only your first name, ${esc(p.display_name)}, until both families say yes.</p>
+      </div>
+    </div>
+    ${sec('Basic details', 'f-full_name', dl(['full_name', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'created_for']))}
+    ${sec('Education and work', 'f-education', dl(['education', 'college', 'profession', 'income']))}
+    ${sec('Where you live', 'f-city', dl(['city', 'state', 'native_place']))}
+    ${sec('Family and about you', 'f-family', dl(['family', 'about']))}
+    ${sec('Deen and family', 'f-maslak', deen ? `<dl style="margin-top:10px">${deen}</dl>` : '<p class="hint" style="margin-top:8px">Not filled yet. All optional.</p>')}
+    ${sec('Partner expectations', 'f-preferences', p.preferences ? `<p style="margin-top:10px;white-space:pre-wrap">${esc(p.preferences)}</p>` : '<p class="hint" style="margin-top:8px">Not filled yet. Optional.</p>')}
+    ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + '<p class="hint">Shown only after both families say yes.</p>')}
+    ${account}
+    <div class="panel"><h3>Privacy</h3>
+      <div class="row"><button class="ghost" id="hide">${p.status === 'hidden' ? 'Show my profile again' : 'Hide my profile'}</button>
       <button class="danger" id="del">Delete my profile</button></div>
-    <div id="blocked"></div>
-    <p class="hint" id="del-q"></p></div>`;
+      <p class="hint" id="del-q"></p>
+      <div id="blocked"></div></div>
+  </div>`;
+  wirePw();
   $('#hide').onclick = async () => { await api.setHidden(p.status !== 'hidden'); await refresh(); vMy(); toast(p.status === 'hidden' ? 'Sent for approval again' : 'Your profile is hidden'); };
   $('#del').onclick = async e => {
     const b = e.currentTarget;
@@ -1040,10 +1091,24 @@ async function vMy() {
   const bl = await api.myBlocks();
   if (bl.length) {
     const P = await api.names(bl);
-    $('#blocked').innerHTML = `<h3>Profiles you blocked</h3><div class="list">${bl.map(id => `<div class="row" style="justify-content:space-between"><span>${esc(P[id]?.display_name || 'Removed profile')}</span><button class="small ghost" data-unb="${esc(id)}">Unblock</button></div>`).join('')}</div>`;
+    $('#blocked').innerHTML = `<h3 style="margin-top:14px">Profiles you blocked</h3><div class="list">${bl.map(id => `<div class="row" style="justify-content:space-between"><span>${esc(P[id]?.display_name || 'Removed profile')}</span><button class="small ghost" data-unb="${esc(id)}">Unblock</button></div>`).join('')}</div>`;
     $('#blocked').onclick = async e => { const id = e.target.dataset?.unb; if (id) { await api.unblock(id); toast('Unblocked'); vMy(); } };
   }
 }
+function wirePw() {
+  const f = $('#pwf'); if (!f) return;
+  $('#pw-show').onchange = e => { $('#pw1').type = $('#pw2').type = e.target.checked ? 'text' : 'password'; };
+  f.onsubmit = async e => {
+    e.preventDefault(); const a = $('#pw1').value, b2 = $('#pw2').value, er = $('#pw-err');
+    if (a.length < 6) { er.textContent = 'Use at least 6 characters.'; return; }
+    if (a !== b2) { er.textContent = 'The two passwords are different. Please type them again.'; return; }
+    const btn = f.querySelector('button'); btn.disabled = true; er.textContent = '';
+    try { await api.changePassword(a); f.reset(); $('#pw1').type = $('#pw2').type = 'password'; f.closest('details').open = false; toast('Password changed'); }
+    catch (x) { er.textContent = x.message || 'Could not change the password. Please try again.'; }
+    btn.disabled = false;
+  };
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-focus]'); if (a) S.focus = a.dataset.focus; }, true);
 
 async function vMembership() {
   if (!S.user) { go('join'); return; }
