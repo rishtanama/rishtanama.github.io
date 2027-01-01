@@ -558,6 +558,7 @@ function vJoin(mode = 'up', note = '', email = '') {
       <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" value="${esc(email)}" required>
       <div style="height:12px"></div>
       <label for="a-pass">Password</label><input id="a-pass" type="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="a-show"> Show password</label>
       <p class="hint">${mode === 'up' ? 'At least 6 characters.' : ''}</p>
       ${mode === 'up' ? '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="a-site">Leave this empty</label><input id="a-site" tabindex="-1" autocomplete="off"></div>' : ''}
       ${HUMAN_KEY ? '<div id="a-human" style="margin:12px 0;min-height:65px"></div>' : ''}
@@ -568,10 +569,11 @@ function vJoin(mode = 'up', note = '', email = '') {
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
   const shownAt = Date.now();
+  $('#a-show').addEventListener('change', e => { $('#a-pass').type = e.target.checked ? 'text' : 'password'; });
   let human = null; if (HUMAN_KEY) humanCheck('#a-human').then(h => { human = h; });
   $('#auth').addEventListener('submit', async e => {
     e.preventDefault(); const b = $('#auth button'); b.disabled = true; $('#a-err').textContent = '';
-    const em = $('#a-email').value, pw = $('#a-pass').value;
+    const em = $('#a-email').value, pw = $('#a-pass').value; $('#a-pass').type = 'password'; $('#a-show').checked = false;
     if (mode === 'up') {
       const trap = $('#a-site'); if (trap && trap.value) { await new Promise(r => setTimeout(r, 1500)); $('#a-err').textContent = 'Something went wrong. Please try again later.'; b.disabled = false; return; }
       if (Date.now() - shownAt < 2500) { $('#a-err').textContent = 'That was very fast. Please check your email and password, then tap Create account again.'; b.disabled = false; return; }
