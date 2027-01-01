@@ -20,42 +20,42 @@ const PRIV = ['full_name', 'dob', 'phone', 'whatsapp', 'email', 'guardian_name',
 const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry', 'Outside India'];
 const FIELDS = [
   { sec: 'About the person' },
-  { k: 'created_for', l: 'Profile is for', t: 'select', o: ['Self', 'Son', 'Daughter', 'Brother', 'Sister', 'Relative or friend'] },
+  { k: 'created_for', l: 'Profile is for', req: 1, t: 'select', o: ['Self', 'Son', 'Daughter', 'Brother', 'Sister', 'Relative or friend'] },
   { k: 'full_name', l: 'Full name', req: 1, hint: 'Members see only the first name until both families say yes.' },
   { k: 'gender', l: 'Looking for', t: 'select', req: 1, o: [['female', 'A groom'], ['male', 'A bride']] },
-  { k: 'dob', l: 'Date of birth', t: 'date', hint: 'Kept private. Members see the age.' },
+  { k: 'dob', l: 'Date of birth', req: 1, t: 'date', hint: 'Kept private. Members see the age.' },
   { k: 'birth_year', l: 'Birth year', t: 'number', req: 1 },
-  { k: 'height_cm', l: 'Height', t: 'height' },
-  { k: 'marital_status', l: 'Marital status', t: 'select', o: ['Never married', 'Divorced', 'Widowed', 'Awaiting divorce'] },
-  { k: 'religion', l: 'Religion' },
-  { k: 'community', l: 'Community or sect (optional)' },
+  { k: 'height_cm', l: 'Height', req: 1, t: 'height' },
+  { k: 'marital_status', l: 'Marital status', req: 1, t: 'select', o: ['Never married', 'Divorced', 'Widowed', 'Awaiting divorce'] },
+  { k: 'religion', l: 'Religion', req: 1 },
+  { k: 'community', l: 'Community or caste', hint: 'For example: Ansari, Qureshi, Syed, Pathan', req: 1 },
   { sec: 'Education and work' },
-  { k: 'education', l: 'Highest degree', hint: 'For example B.Tech, MBBS, M.Sc, Alimiyat' },
-  { k: 'college', l: 'College or university', t: 'college', hint: 'Pick from the list or type your own.' },
-  { k: 'profession', l: 'Job or business' },
-  { k: 'income', l: 'Income (optional)', hint: 'For example: 6 to 8 lakh a year' },
+  { k: 'education', l: 'Highest degree', req: 1, hint: 'For example B.Tech, MBBS, M.Sc, Alimiyat' },
+  { k: 'college', l: 'College or university', req: 1, t: 'college', hint: 'Pick from the list or type your own.' },
+  { k: 'profession', l: 'Job or business', req: 1 },
+  { k: 'income', l: 'Annual income', req: 1, hint: 'For example: 6 to 8 lakh a year' },
   { sec: 'Place and family' },
   { k: 'city', l: 'City now', req: 1 },
-  { k: 'state', l: 'State', t: 'select', o: STATES },
-  { k: 'native_place', l: 'Native place' },
-  { k: 'family', l: 'Family', t: 'area', wide: 1 },
-  { k: 'about', l: 'About', t: 'area', wide: 1 },
-  { sec: 'Deen and family (optional)', note: 'Every question here is optional. Leave any of them empty, or pick Prefer not to say.' },
-  { k: 'maslak', l: 'Sect or maslak', t: 'select', o: ['Sunni', 'Sunni, Deobandi', 'Sunni, Barelvi', 'Ahl-e-Hadith', 'Shia', 'Other', 'Prefer not to say'] },
-  { k: 'namaz', l: 'Namaz', t: 'select', o: ['Five times a day', 'Mostly', 'Sometimes', 'Prefer not to say'] },
-  { k: 'hijab_beard', l: 'Hijab (for brides) or beard (for grooms)', t: 'select', o: ['Wears hijab', 'Wears niqab', 'Has a beard', 'No', 'Prefer not to say'] },
-  { k: 'quran', l: 'Quran', t: 'select', o: ['Hafiz or Hafiza', 'Reads with tajweed', 'Reads', 'Learning', 'Prefer not to say'] },
-  { k: 'mother_tongue', l: 'Mother tongue', t: 'select', o: ['Urdu', 'Hindi', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Kannada', 'Tamil', 'Malayalam', 'Other'] },
-  { k: 'brothers', l: 'Brothers', hint: 'For example: 1 (married)' },
-  { k: 'sisters', l: 'Sisters', hint: 'For example: 2 (1 married)' },
-  { sec: 'Partner expectations (optional)' },
-  { k: 'preferences', l: 'What are you looking for in a partner?', t: 'area', wide: 1, hint: 'Write in your own words, for example: age 24 to 30, graduate, from Delhi or Hyderabad, never married. Browse then shows a match % on each profile.' },
+  { k: 'state', l: 'State', req: 1, t: 'select', o: STATES },
+  { k: 'native_place', l: 'Native place', req: 1 },
+  { k: 'family', l: 'Family', req: 1, t: 'area', wide: 1 },
+  { k: 'about', l: 'About', req: 1, t: 'area', wide: 1 },
+  { sec: 'Deen and family', note: 'If you would rather not answer a question, pick Prefer not to say.' },
+  { k: 'maslak', l: 'Sect or maslak', req: 1, t: 'select', o: ['Sunni', 'Sunni, Deobandi', 'Sunni, Barelvi', 'Ahl-e-Hadith', 'Shia', 'Other', 'Prefer not to say'] },
+  { k: 'namaz', l: 'Namaz', req: 1, t: 'select', o: ['Five times a day', 'Mostly', 'Sometimes', 'Prefer not to say'] },
+  { k: 'hijab_beard', l: 'Hijab (for brides) or beard (for grooms)', req: 1, t: 'select', o: ['Wears hijab', 'Wears niqab', 'Has a beard', 'No', 'Prefer not to say'] },
+  { k: 'quran', l: 'Quran', req: 1, t: 'select', o: ['Hafiz or Hafiza', 'Reads with tajweed', 'Reads', 'Learning', 'Prefer not to say'] },
+  { k: 'mother_tongue', l: 'Mother tongue', req: 1, t: 'select', o: ['Urdu', 'Hindi', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Kannada', 'Tamil', 'Malayalam', 'Other'] },
+  { k: 'brothers', l: 'Brothers', req: 1, hint: 'For example: 1 (married)' },
+  { k: 'sisters', l: 'Sisters', req: 1, hint: 'For example: 2 (1 married)' },
+  { sec: 'Partner expectations' },
+  { k: 'preferences', l: 'What are you looking for in a partner?', req: 1, t: 'area', wide: 1, hint: 'Write in your own words, for example: age 24 to 30, graduate, from Delhi or Hyderabad, never married. Browse then shows a match % on each profile.' },
   { sec: 'Contact (shown only after both families say yes)' },
   { k: 'phone', l: 'Phone', t: 'tel', req: 1 },
-  { k: 'whatsapp', l: 'WhatsApp', t: 'tel' },
-  { k: 'email', l: 'Email', t: 'email' },
-  { k: 'guardian_name', l: 'Parent or guardian name' },
-  { k: 'guardian_phone', l: 'Parent or guardian phone', t: 'tel' },
+  { k: 'whatsapp', l: 'WhatsApp', req: 1, t: 'tel' },
+  { k: 'email', l: 'Email', req: 1, t: 'email' },
+  { k: 'guardian_name', l: 'Parent or guardian name', req: 1 },
+  { k: 'guardian_phone', l: 'Parent or guardian phone', req: 1, t: 'tel' },
 ];
 const COLLEGES = ['Jamia Millia Islamia', 'Aligarh Muslim University (AMU)', 'University of Delhi (DU)', 'Jamia Hamdard', 'Maulana Azad National Urdu University', 'Osmania University', 'Integral University', 'Other'];
 const LABEL = Object.fromEntries(FIELDS.filter(f => f.k).map(f => [f.k, f.l]));
@@ -527,7 +527,7 @@ function vHome() {
   <section class="hero"><div>
     <h1>Practising and educated: find a rishta that is both</h1>
     <p>${n} is not just another matrimony app. It is a community network for families looking for a match with strong deen and a good education. We are starting with students and graduates of Jamia Millia Islamia and Aligarh Muslim University (AMU), and will grow to other campuses.</p>
-    <div class="row">${cta}<a class="btn ghost" href="#browse">See profiles</a></div>${S.me ? '' : '<p class="hint" style="margin-top:8px">Adding your biodata takes about 2 minutes. Only 5 details are needed.</p>'}
+    <div class="row">${cta}<a class="btn ghost" href="#browse">See profiles</a></div>${S.me ? '' : '<p class="hint" style="margin-top:8px">Adding your biodata takes about 5 minutes.</p>'}
   </div><div class="art">${HERO_ART}<p class="hand">Deen bhi, taleem bhi</p></div></section>
   <h2>Why we are building ${n}</h2>
   <div class="steps why">
@@ -566,7 +566,7 @@ function vJoin(mode = 'up', note = '', email = '') {
   view.innerHTML = `<div class="narrow panel">
     <div class="authtabs" role="tablist"><a href="#login" role="tab" aria-selected="${mode !== 'up'}" class="${mode !== 'up' ? 'on' : ''}">Sign in</a><a href="#signup" role="tab" aria-selected="${mode === 'up'}" class="${mode === 'up' ? 'on' : ''}">Register</a></div>
     <h2>${mode === 'up' ? 'Register (create a free account)' : 'Sign in'}</h2>
-    ${mode === 'up' ? '<p class="hint">New to Rishtanama? Create your account here. It is free.</p>' : '<div class="firsttime"><b>First time here?</b> Please register and add your biodata first. It is free and takes about 2 minutes. <a class="btn small gold" href="#signup">Register</a></div>'}
+    ${mode === 'up' ? '<p class="hint">New to Rishtanama? Create your account here. It is free.</p>' : '<div class="firsttime"><b>First time here?</b> Please register and add your biodata first. It is free and takes about 5 minutes. <a class="btn small gold" href="#signup">Register</a></div>'}
     <form id="auth">
       ${note ? `<p class="hint" id="a-note" style="color:var(--green,#0b6b4f)">${esc(note)}</p>` : ''}
       <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" value="${esc(email)}" required>
@@ -663,21 +663,26 @@ function fieldHtml(f, v) {
   else if (f.t === 'area') input = `<textarea id="${id}"${req}>${val}</textarea>`;
   else if (f.t === 'college') input = `<input id="${id}" list="college-list" value="${val}" autocomplete="off"><datalist id="college-list">${COLLEGES.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
   else input = `<input id="${id}" type="${f.t || 'text'}"${f.t === 'number' ? ' inputmode="numeric" min="1950" max="' + (YEAR - 18) + '"' : ''} value="${val}"${req}>`;
-  return `<div class="${f.wide ? 'wide' : ''}"><label for="${id}">${f.l}${f.req ? ' *' : ''}</label>${input}${f.hint ? `<p class="hint">${f.hint}</p>` : ''}</div>`;
+  const extra = f.k === 'income' ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="f-income_private"${FORM_FLAGS.income_private ? ' checked' : ''}> Keep my income private (families see "Kept private")</label>`
+    : f.k === 'community' ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="f-caste_no_bar"${FORM_FLAGS.caste_no_bar ? ' checked' : ''}> Caste no bar (open to all communities)</label>` : '';
+  return `<div class="${f.wide ? 'wide' : ''}"><label for="${id}">${f.l}${f.req ? ' *' : ''}</label>${input}${extra}${f.hint ? `<p class="hint">${f.hint}</p>` : ''}</div>`;
 }
+let FORM_FLAGS = {};
 function readForm() {
   const v = {};
   FIELDS.filter(f => f.k).forEach(f => { const e = $('#f-' + f.k); if (e) v[f.k] = e.value.trim(); });
+  v.income_private = !!$('#f-income_private')?.checked; v.caste_no_bar = !!$('#f-caste_no_bar')?.checked;
   return v;
 }
 function vCreate() {
   if (!S.user) { go('join'); return; }
-  const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact } : null);
+  const cur = S.draft || (S.me ? { ...S.me, ...S.me.contact, income: S.me.contact?.income || S.me.income } : null);
+  FORM_FLAGS = { income_private: !!cur?.income_private, caste_no_bar: !!cur?.caste_no_bar };
   const vf = S.me?.verification;
   S.photo = null; S.card = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
     <h2>${S.me ? 'Edit your profile' : 'Add your biodata'}</h2>
-    <p class="hint">${S.me ? 'Fields with * are needed. Everything else helps families decide.' : 'You need to fill this to see other profiles. It takes about 2 minutes, and only the 5 fields with * are needed. You can hide or show your profile from Browse any time later, from My profile.'}</p>
+    <p class="hint">${S.me ? 'Every field with * is needed.' : 'You need to fill this to see other profiles. Every field is needed, and it takes about 5 minutes. You can hide or show your profile from Browse any time later, from My profile.'}</p>
     <form id="pf" class="form" style="margin-top:12px" novalidate>
       ${FIELDS.map(f => fieldHtml(f, cur?.[f.k])).join('')}
       <div class="sec">Photo</div>
@@ -735,6 +740,8 @@ async function saveProfile(e) {
   PUB.forEach(k => pub[k] = v[k] || null); PRIV.forEach(k => priv[k] = v[k] || null);
   pub.birth_year = by; pub.height_cm = v.height_cm ? Number(v.height_cm) : null;
   pub.partner = null;
+  pub.income_private = !!v.income_private; pub.caste_no_bar = !!v.caste_no_bar;
+  priv.income = v.income || null; if (pub.income_private) pub.income = null;
   const b = $('#pf-save'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
   try { await api.saveProfile(pub, priv, S.photo || null, aadhaar); S.photo = S.card = null; S.draft = null; await refresh(); S.justSent = true; toast('Sent for approval'); go('my'); }
   catch (x) { err.textContent = x.message; b.disabled = false; b.textContent = 'Send for approval'; }
@@ -809,7 +816,7 @@ function lockNote() {
 }
 async function vBrowse() {
   if (!S.user) {
-    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>To see other profiles, every family first adds their own biodata. It is free and takes about 2 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><div class="row">${knownHere() ? '<a class="btn gold" href="#login">Sign in</a><a class="btn ghost" href="#signup">Create account</a>' : '<a class="btn gold" href="#signup">Create account</a><a class="btn ghost" href="#login">Sign in</a>'}</div></div>`;
+    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>To see other profiles, every family first adds their own biodata. It is free and takes about 5 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><div class="row">${knownHere() ? '<a class="btn gold" href="#login">Sign in</a><a class="btn ghost" href="#signup">Create account</a>' : '<a class="btn gold" href="#signup">Create account</a><a class="btn ghost" href="#login">Sign in</a>'}</div></div>`;
     return;
   }
   view.innerHTML = '<p class="loading">Loading profiles…</p>';
@@ -817,7 +824,7 @@ async function vBrowse() {
   try { all = await api.browse(); }
   catch (x) {
     if (x.message !== 'noprofile') throw x;
-    view.innerHTML = `<div class="narrow panel"><h2>Add your biodata first</h2><p>Filling your biodata is needed to see other profiles. It is free and takes about 2 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><a class="btn gold" href="#create">Add your biodata</a></div>`;
+    view.innerHTML = `<div class="narrow panel"><h2>Add your biodata first</h2><p>Filling your biodata is needed to see other profiles. It is free and takes about 5 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><a class="btn gold" href="#create">Add your biodata</a></div>`;
     return;
   }
   const F = S.filters;
@@ -917,7 +924,9 @@ async function vBrowse() {
 }
 function detailRows(p, keys) {
   return keys.map(k => {
-    let v = p[k]; if (k === 'height_cm') v = heightLabel(v); if (k === 'gender') v = v === 'female' ? 'Bride' : v === 'male' ? 'Groom' : '';
+    let v = p[k]; if (k === 'height_cm') v = heightLabel(v);
+    if (k === 'income' && p.income_private) v = p.contact?.income ? `${p.contact.income} (kept private)` : 'Kept private';
+    if (k === 'community' && p.caste_no_bar) v = v ? `${v}, caste no bar` : 'Caste no bar'; if (k === 'gender') v = v === 'female' ? 'Bride' : v === 'male' ? 'Groom' : '';
     if (k === 'birth_year' && v) v = `${v} (age ${ageOf(p)})`;
     const w = LONG_KEYS.has(k) ? ' class="wide"' : '';
     return v ? `<dt${w}>${esc(k === 'gender' ? 'Profile of' : showLabel(k))}</dt><dd${w}>${esc(v)}</dd>` : '';
@@ -1104,7 +1113,7 @@ async function vMy() {
     <div class="panel"><h3>Help</h3>${helpBody()}</div>`;
   if (!p) {
     view.innerHTML = `<div class="narrow" style="max-width:820px"><h2>My profile</h2>
-      <div class="panel"><h3>No biodata yet</h3><p>Add your biodata so families can find you, and so you can see theirs. It takes about 2 minutes.</p><a class="btn gold" href="#create">Add your biodata</a></div>
+      <div class="panel"><h3>No biodata yet</h3><p>Add your biodata so families can find you, and so you can see theirs. It takes about 5 minutes.</p><a class="btn gold" href="#create">Add your biodata</a></div>
       ${account}</div>`;
     wirePw(); return;
   }
@@ -1134,8 +1143,8 @@ async function vMy() {
     ${sec('Education and work', 'f-education', dl(['education', 'college', 'profession', 'income']))}
     ${sec('Where you live', 'f-city', dl(['city', 'state', 'native_place']))}
     ${sec('Family and about you', 'f-family', dl(['family', 'about']))}
-    ${sec('Deen and family', 'f-maslak', deen ? `<dl style="margin-top:10px">${deen}</dl>` : '<p class="hint" style="margin-top:8px">Not filled yet. All optional.</p>')}
-    ${sec('Partner expectations', 'f-preferences', p.preferences ? `<p style="margin-top:10px;white-space:pre-wrap">${esc(p.preferences)}</p>` : '<p class="hint" style="margin-top:8px">Not filled yet. Optional.</p>')}
+    ${sec('Deen and family', 'f-maslak', deen ? `<dl style="margin-top:10px">${deen}</dl>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
+    ${sec('Partner expectations', 'f-preferences', p.preferences ? `<p style="margin-top:10px;white-space:pre-wrap">${esc(p.preferences)}</p>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
     ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + '<p class="hint">Shown only after both families say yes.</p>')}
     ${account}
     <div class="panel"><h3>Privacy</h3>

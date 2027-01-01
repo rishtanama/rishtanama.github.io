@@ -533,3 +533,8 @@ begin
 end $$;
 create trigger feedback_guard before insert on public.feedback for each row execute function public.feedback_guard();
 revoke execute on function public.feedback_guard() from public, anon, authenticated;
+
+-- Income privacy and caste no bar (Jan 1).
+alter table public.profiles add column if not exists income_private boolean not null default false;
+alter table public.profiles add column if not exists caste_no_bar boolean not null default false;
+alter table public.contacts add column if not exists income text;
