@@ -502,7 +502,7 @@ function vHome() {
   <div class="ribbon">${ribbon}</div>
   <section class="hero"><div>
     <h1>Practising and educated: find a rishta that is both</h1>
-    <p>${n} is not just another matrimony app. It is a community network for families looking for a match with strong deen and a good education. We are starting with students and graduates of Jamia Millia Islamia, and will grow to other campuses.</p>
+    <p>${n} is not just another matrimony app. It is a community network for families looking for a match with strong deen and a good education. We are starting with students and graduates of Jamia Millia Islamia and Aligarh Muslim University (AMU), and will grow to other campuses.</p>
     <div class="row">${cta}<a class="btn ghost" href="#browse">See profiles</a></div>
   </div><div class="art">${HERO_ART}<p class="hand">Deen bhi, taleem bhi</p></div></section>
   <h2>Why we are building ${n}</h2>
