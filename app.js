@@ -450,7 +450,8 @@ const fmtDate = d => d === 'infinity' ? 'always' : d ? new Date(d).toLocaleDateS
 const statusText = { pending: 'Waiting for approval', approved: 'Approved and visible', rejected: 'Not approved', hidden: 'Hidden by you', confirmed: 'Confirmed' };
 const pid = p => p?.profile_no ? 'RN' + (1000 + Number(p.profile_no)) : '';
 const idTag = p => pid(p) ? ` <span class="pid">${pid(p)}</span>` : '';
-const tick = p => (p.verified ? ' <span class="badge approved" title="Aadhaar checked by the admin">Aadhaar verified</span>' : '') + (p.phone_verified ? ' <span class="badge approved">Phone verified</span>' : '') + (p.email_verified ? ' <span class="badge approved">Email verified</span>' : '');
+const CONTACT_VERIFY_ON = !!CFG.CONTACT_VERIFY;
+const tick = p => (p.verified ? ' <span class="badge approved" title="Aadhaar checked by the admin">Aadhaar verified</span>' : '') + (CONTACT_VERIFY_ON && p.phone_verified ? ' <span class="badge approved">Phone verified</span>' : '') + (CONTACT_VERIFY_ON && p.email_verified ? ' <span class="badge approved">Email verified</span>' : '');
 
 async function refresh() {
   S.user = await api.user();
@@ -1066,6 +1067,7 @@ function helpBody() {
 function openHelp() { $('#sheet-body').innerHTML = `<h2 id="sheet-title">Help</h2>${helpBody()}`; $('#sheet').hidden = false; $('#sheet-close').focus(); }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-help]')) { e.preventDefault(); openHelp(); } });
 function vfButtons(q) {
+  if (!CONTACT_VERIFY_ON) return '';
   return ['phone_verified', 'email_verified'].map(f => `<button class="small ghost" data-flag="${f}" data-fid="${esc(q.id)}" data-val="${q[f] ? '0' : '1'}">${q[f] ? 'Undo ' : 'Mark '}${f === 'phone_verified' ? 'phone' : 'email'} verified</button>`).join('');
 }
 const FB_KINDS = { suggestion: 'Suggestion', feature: 'New feature idea', problem: 'Something is not working', other: 'Other' };
@@ -1150,10 +1152,10 @@ async function vMy() {
     ${sec('Family and about you', 'f-family', dl(['family', 'about']))}
     ${sec('Deen and family', 'f-maslak', deen ? `<dl style="margin-top:10px">${deen}</dl>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
     ${sec('Partner expectations', 'f-preferences', p.preferences ? `<p style="margin-top:10px;white-space:pre-wrap">${esc(p.preferences)}</p>` : '<p class="hint" style="margin-top:8px">Not filled yet.</p>')}
-    ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + `<div class="vrows">
+    ${sec('Contact details', 'f-phone', dl(['phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone']) + (CONTACT_VERIFY_ON ? `<div class="vrows">
         <div class="row" style="justify-content:space-between;align-items:center"><span>Phone ${p.phone_verified ? '<span class="badge approved">Verified</span>' : '<span class="badge pending">Not verified yet</span>'}</span>${p.phone_verified ? '' : '<button class="small ghost" type="button" disabled>Verify phone (coming soon)</button>'}</div>
         <div class="row" style="justify-content:space-between;align-items:center"><span>Email ${p.email_verified ? '<span class="badge approved">Verified</span>' : '<span class="badge pending">Not verified yet</span>'}</span>${p.email_verified ? '' : '<button class="small ghost" type="button" disabled>Verify email (coming soon)</button>'}</div>
-        <p class="hint">We will ask you to verify your phone and email soon. Verified profiles show a badge.</p></div>
+        <p class="hint">We will ask you to verify your phone and email soon. Verified profiles show a badge.</p></div>` : '') + `
       <p class="hint">Contact details are shown only after both families say yes.</p>`)}
     ${account}
     <div class="panel"><h3>Privacy</h3>

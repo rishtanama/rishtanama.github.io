@@ -9,4 +9,6 @@ window.SITE_CONFIG = {
   TURNSTILE_SITE_KEY: "0x4AAAAAAHLNXBgQsrEU2H6a",
   // WhatsApp number for the Help button, with country code (for example 919876543210). Empty = no WhatsApp button.
   HELP_WHATSAPP: "9187238354",
+  // Phone and email verified status. Off for now (Aadhaar is the only verification). Set to true to show it.
+  CONTACT_VERIFY: false,
 };
