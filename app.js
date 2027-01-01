@@ -503,7 +503,7 @@ function vHome() {
   <section class="hero"><div>
     <h1>Practising and educated: find a rishta that is both</h1>
     <p>${n} is not just another matrimony app. It is a community network for families looking for a match with strong deen and a good education. We are starting with students and graduates of Jamia Millia Islamia and Aligarh Muslim University (AMU), and will grow to other campuses.</p>
-    <div class="row">${cta}<a class="btn ghost" href="#browse">See profiles</a></div>
+    <div class="row">${cta}<a class="btn ghost" href="#browse">See profiles</a></div>${S.me ? '' : '<p class="hint" style="margin-top:8px">Adding your biodata takes about 2 minutes. Only 5 details are needed.</p>'}
   </div><div class="art">${HERO_ART}<p class="hand">Deen bhi, taleem bhi</p></div></section>
   <h2>Why we are building ${n}</h2>
   <div class="steps why">
@@ -597,7 +597,7 @@ function vCreate() {
   S.photo = null; S.card = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
     <h2>${S.me ? 'Edit your profile' : 'Add your biodata'}</h2>
-    <p class="hint">Fields with * are needed. Everything else helps families decide.</p>
+    <p class="hint">${S.me ? 'Fields with * are needed. Everything else helps families decide.' : 'Takes about 2 minutes. Only the 5 fields with * are needed. Everything else is optional and helps families decide.'}</p>
     <form id="pf" class="form" style="margin-top:12px" novalidate>
       ${FIELDS.map(f => fieldHtml(f, cur?.[f.k])).join('')}
       <div class="sec">Photo</div>
