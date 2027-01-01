@@ -466,7 +466,7 @@ function nav() {
   const h = here();
   const links = S.user
     ? [['browse', 'Browse'], ...(S.me && !S.admin ? [['shortlist', `Shortlist${S.short?.size ? ` (${S.short.size})` : ''}`]] : []), ...(S.me ? [['interests', 'Interests']] : []), ['my', 'My profile'], ...(paidOn() ? [['membership', 'Unlock']] : []), ...(S.admin ? [['admin', 'Admin']] : []), ['logout', 'Sign out']]
-    : [['browse', 'Browse'], ['join', 'Sign in']];
+    : [['browse', 'Browse'], ['join', 'Sign in / Register']];
   $('#nav').innerHTML = links.map(([k, l]) => `<a href="#${k}" class="${h === k ? 'on' : ''}">${l}</a>`).join('');
   const d = $('#demo');
   if (api.demo) {
@@ -561,9 +561,12 @@ function knownHere() { try { return localStorage.getItem(KNOWN) === '1'; } catch
 function markKnown() { try { localStorage.setItem(KNOWN, '1'); } catch {} }
 function vJoin(mode = 'up', note = '', email = '') {
   if (S.user) { go(S.me ? 'browse' : 'create'); return; }
-  if (mode === 'smart') mode = knownHere() ? 'in' : 'up';
+  if (!email && S.prefill) { email = S.prefill; S.prefill = ''; }
+  if (mode === 'smart') mode = 'in';
   view.innerHTML = `<div class="narrow panel">
-    <h2>${mode === 'up' ? 'Create a free account' : 'Sign in'}</h2>
+    <div class="authtabs" role="tablist"><a href="#login" role="tab" aria-selected="${mode !== 'up'}" class="${mode !== 'up' ? 'on' : ''}">Sign in</a><a href="#signup" role="tab" aria-selected="${mode === 'up'}" class="${mode === 'up' ? 'on' : ''}">Register</a></div>
+    <h2>${mode === 'up' ? 'Register (create a free account)' : 'Sign in'}</h2>
+    ${mode === 'up' ? '<p class="hint">New to Rishtanama? Create your account here. It is free.</p>' : '<div class="firsttime"><b>First time here?</b> Please register first. It is free and takes about 2 minutes. <a class="btn small gold" href="#signup">Register</a></div>'}
     <form id="auth">
       ${note ? `<p class="hint" id="a-note" style="color:var(--green,#0b6b4f)">${esc(note)}</p>` : ''}
       <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" value="${esc(email)}" required>
@@ -574,9 +577,9 @@ function vJoin(mode = 'up', note = '', email = '') {
       ${mode === 'up' ? '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="a-site">Leave this empty</label><input id="a-site" tabindex="-1" autocomplete="off"></div>' : ''}
       ${HUMAN_KEY ? '<div id="a-human" style="margin:12px 0;min-height:65px"></div>' : ''}
       <p class="err" id="a-err"></p>
-      <button type="submit" style="width:100%">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
+      <button type="submit" style="width:100%">${mode === 'up' ? 'Register' : 'Sign in'}</button>
     </form>
-    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : '<a href="#forgot">Forgot password?</a><br>New here? <a href="#signup">Create an account</a>'}</p>
+    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already registered? <a href="#login">Sign in</a>' : '<a href="#forgot">Forgot password?</a><br>New here? <a href="#signup">Register</a>'}</p>
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
   const shownAt = Date.now();
@@ -594,6 +597,7 @@ function vJoin(mode = 'up', note = '', email = '') {
     try { mode === 'up' ? await api.signUp(em, pw, tok) : await api.signIn(em, pw, tok); markKnown(); await refresh(); go(S.me ? 'browse' : 'create'); }
     catch (err) {
       if (mode === 'up' && /already/i.test(err.message || '')) { markKnown(); history.replaceState(null, '', '#login'); CUR = 'login'; vJoin('in', 'This email already has an account. Please sign in.', em); setTimeout(() => { const pp = $('#a-pass'); if (pp) pp.focus(); }); return; }
+      if (mode === 'in' && /invalid login|wrong|credentials/i.test(err.message || '')) { $('#a-err').innerHTML = 'This email and password did not match any account. <b>First time here?</b> <a href="#signup" id="a-reg">Register first</a>. Already registered? Check your password or use Forgot password.'; S.prefill = em; b.disabled = false; if (human) human.reset(); return; }
       $('#a-err').textContent = /captcha/i.test(err.message || '') ? 'The "I am human" check did not go through. Please do it again.' : err.message; b.disabled = false; if (human) human.reset();
     }
   });
