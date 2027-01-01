@@ -2,6 +2,9 @@
 {
 const CFG = window.SITE_CONFIG || {};
 const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+const INIT_HASH = location.hash || '';
+const RECOVERY_LINK = /type=recovery/.test(INIT_HASH);
+const LINK_ERROR = /error_code=|error=access_denied/.test(INIT_HASH);
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const YEAR = new Date().getFullYear();
@@ -186,6 +189,7 @@ function makeDemo() {
       if (!u) throw Error('Email or password is wrong.'); db.session = u.id; save();
     },
     async signOut() { db.session = null; save(); },
+    async resetPassword(email) { if (!email.includes('@')) throw Error('Please enter your email.'); },
     async changePassword(pw) { const u = me(); if (!u) throw Error('Please sign in again.'); const x = db.users.find(y => y.id === u.id); if (x) x.pw = pw; save(); },
     async settings() { return { ...db.settings }; },
     async saveSettings(s) { if (!admin()) throw Error('Admins only.'); Object.assign(db.settings, s); save(); },
@@ -292,6 +296,7 @@ function makeDemo() {
 async function makeLive() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
   const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { if (typeof go === 'function' && here() !== 'newpass') go('newpass'); }, 0); });
   const ok = ({ data, error }) => { if (error) throw Error(error.message); return data; };
   const uid = async () => (await sb.auth.getSession()).data.session?.user.id || null;
   const signedMap = async (bucket, ids, file = 'photo.jpg') => {
@@ -313,6 +318,10 @@ async function makeLive() {
     async signIn(email, pw, captchaToken) { ok(await sb.auth.signInWithPassword({ email: email.trim(), password: pw, options: captchaToken ? { captchaToken } : {} })); },
     async signOut() { await sb.auth.signOut(); },
     async changePassword(pw) { ok(await sb.auth.updateUser({ password: pw })); },
+    async resetPassword(email, captchaToken) {
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname, ...(captchaToken ? { captchaToken } : {}) });
+      if (error) { const e = Error(error.message); e.code = error.code || ''; throw e; }
+    },
     async settings() { return ok(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(s) { ok(await sb.from('settings').update(s).eq('id', 1)); },
     isAdmin,
@@ -567,7 +576,7 @@ function vJoin(mode = 'up', note = '', email = '') {
       <p class="err" id="a-err"></p>
       <button type="submit" style="width:100%">${mode === 'up' ? 'Create account' : 'Sign in'}</button>
     </form>
-    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : 'New here? <a href="#signup">Create an account</a>'}</p>
+    <p class="hint" style="margin-top:14px">${mode === 'up' ? 'Already have an account? <a href="#login">Sign in</a>' : '<a href="#forgot">Forgot password?</a><br>New here? <a href="#signup">Create an account</a>'}</p>
     ${api.demo ? '<p class="hint">Demo logins: admin@demo or member@demo, password demo1234.</p>' : ''}
   </div>`;
   const shownAt = Date.now();
@@ -590,6 +599,56 @@ function vJoin(mode = 'up', note = '', email = '') {
   });
 }
 
+function vForgot() {
+  if (S.user && !RECOVERY_LINK) { go('my'); return; }
+  view.innerHTML = `<div class="narrow panel">
+    <h2>Forgot password</h2>
+    ${LINK_ERROR ? '<p class="err">That reset link has expired or was already used. Please ask for a new one below.</p>' : ''}
+    <p class="hint">Enter the email you signed up with. We will email you a link to set a new password.</p>
+    <form id="fg">
+      <label for="fg-email">Email</label><input id="fg-email" type="email" autocomplete="email" required>
+      ${HUMAN_KEY ? '<div id="fg-human" style="margin:12px 0;min-height:65px"></div>' : ''}
+      <p class="err" id="fg-err"></p>
+      <button type="submit" style="width:100%;margin-top:10px">Send reset link</button>
+    </form>
+    <p class="hint" style="margin-top:14px"><a href="#login">Back to Sign in</a></p>
+  </div>`;
+  let human = null; if (HUMAN_KEY) humanCheck('#fg-human').then(h => { human = h; });
+  $('#fg').addEventListener('submit', async e => {
+    e.preventDefault(); const b = $('#fg button'), er = $('#fg-err'), em = $('#fg-email').value.trim();
+    if (!em.includes('@')) { er.textContent = 'Please enter your email.'; return; }
+    let tok = null;
+    if (HUMAN_KEY) { tok = human && human.token(); if (!tok) { er.textContent = human ? 'Please finish the "I am human" check above, then try again.' : 'The "I am human" check is still loading. Wait a moment and try again.'; return; } }
+    b.disabled = true; er.textContent = '';
+    try {
+      await api.resetPassword(em, tok);
+      view.innerHTML = `<div class="narrow panel"><h2>Check your email</h2><p>If an account exists for <b>${esc(em)}</b>, a reset link is on its way. Open it on this phone and set a new password.</p><p class="hint">Nothing after a few minutes? Check your spam folder, or tap Help at the bottom of the page and we will reset it for you.</p><a class="btn ghost" href="#login">Back to Sign in</a></div>`;
+    } catch (x) {
+      const m = String(x.code || '') + ' ' + String(x.message || '');
+      er.innerHTML = /not_authorized|not authorized|rate limit|429/i.test(m) ? 'We could not send the email just now. Tap <button class="linkbtn" data-help="1" type="button">Help</button> and we will reset it for you.' : /captcha/i.test(m) ? 'The "I am human" check did not go through. Please do it again.' : esc(x.message || 'Could not send. Please try again.');
+      b.disabled = false; if (human) human.reset();
+    }
+  });
+}
+function vNewPass() {
+  if (!S.user) { view.innerHTML = `<div class="narrow panel"><h2>Link expired</h2><p>This reset link has expired or was already used.</p><a class="btn gold" href="#forgot">Get a new link</a></div>`; return; }
+  view.innerHTML = `<div class="narrow panel"><h2>Set a new password</h2>
+    <form id="pwf" class="form" style="grid-template-columns:1fr" novalidate>
+      <div><label for="pw1">New password</label><input id="pw1" type="password" autocomplete="new-password" minlength="6"></div>
+      <div><label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" minlength="6"></div>
+      <label class="check"><input type="checkbox" id="pw-show"> Show password</label>
+      <p class="err" id="pw-err"></p>
+      <button type="submit">Save new password</button>
+    </form></div>`;
+  $('#pw-show').onchange = e => { $('#pw1').type = $('#pw2').type = e.target.checked ? 'text' : 'password'; };
+  $('#pwf').onsubmit = async e => {
+    e.preventDefault(); const a = $('#pw1').value, b2 = $('#pw2').value, er = $('#pw-err');
+    if (a.length < 6) { er.textContent = 'Use at least 6 characters.'; return; }
+    if (a !== b2) { er.textContent = 'The two passwords are different. Please type them again.'; return; }
+    try { await api.changePassword(a); markKnown(); toast('Password changed'); go(S.me ? 'browse' : 'create'); }
+    catch (x) { er.textContent = x.message || 'Could not change the password. Please try again.'; }
+  };
+}
 function fieldHtml(f, v) {
   if (f.sec) return `<div class="sec">${f.sec}</div>${f.note ? `<p class="hint wide" style="margin-top:-6px">${f.note}</p>` : ''}`;
   const id = 'f-' + f.k, req = f.req ? ' required' : '', val = esc(v ?? '');
@@ -1266,7 +1325,7 @@ function vRules() {
 // ---------------------------------------------------------------- router
 // Our own page switcher: the test version runs inside a frame where plain # links may not change the page,
 // so every in-site link is handled here instead.
-let CUR = (location.hash || '').slice(1) || 'home';
+let CUR = RECOVERY_LINK ? 'newpass' : LINK_ERROR ? 'forgot' : ((location.hash || '').slice(1) || 'home');
 const here = () => CUR;
 function go(h) {
   CUR = String(h || 'home').replace(/^#/, '');
@@ -1291,7 +1350,7 @@ async function route() {
       $('#so-no').onclick = () => go(S.me ? 'browse' : 'home');
       return;
     }
-    ({ home: vHome, join: () => vJoin('smart'), signup: () => vJoin('up'), login: () => vJoin('in'), create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules, shortlist: vShortlist }[h] || vHome)();
+    ({ home: vHome, join: () => vJoin('smart'), signup: () => vJoin('up'), login: () => vJoin('in'), forgot: vForgot, newpass: vNewPass, create: vCreate, browse: vBrowse, my: vMy, membership: vMembership, admin: vAdmin, privacy: vPrivacy, interests: vInterests, rules: vRules, shortlist: vShortlist }[h] || vHome)();
   } catch (err) { view.innerHTML = `<p class="err">Something went wrong: ${esc(err.message)}</p>`; }
 }
 addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'home'; if (h !== CUR) { CUR = h; route(); } });
