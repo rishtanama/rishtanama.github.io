@@ -566,7 +566,7 @@ function vJoin(mode = 'up', note = '', email = '') {
   view.innerHTML = `<div class="narrow panel">
     <div class="authtabs" role="tablist"><a href="#login" role="tab" aria-selected="${mode !== 'up'}" class="${mode !== 'up' ? 'on' : ''}">Sign in</a><a href="#signup" role="tab" aria-selected="${mode === 'up'}" class="${mode === 'up' ? 'on' : ''}">Register</a></div>
     <h2>${mode === 'up' ? 'Register (create a free account)' : 'Sign in'}</h2>
-    ${mode === 'up' ? '<p class="hint">New to Rishtanama? Create your account here. It is free.</p>' : '<div class="firsttime"><b>First time here?</b> Please register first. It is free and takes about 2 minutes. <a class="btn small gold" href="#signup">Register</a></div>'}
+    ${mode === 'up' ? '<p class="hint">New to Rishtanama? Create your account here. It is free.</p>' : '<div class="firsttime"><b>First time here?</b> Please register and add your biodata first. It is free and takes about 2 minutes. <a class="btn small gold" href="#signup">Register</a></div>'}
     <form id="auth">
       ${note ? `<p class="hint" id="a-note" style="color:var(--green,#0b6b4f)">${esc(note)}</p>` : ''}
       <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" value="${esc(email)}" required>
@@ -677,7 +677,7 @@ function vCreate() {
   S.photo = null; S.card = null;
   view.innerHTML = `<div class="narrow" style="max-width:820px">
     <h2>${S.me ? 'Edit your profile' : 'Add your biodata'}</h2>
-    <p class="hint">${S.me ? 'Fields with * are needed. Everything else helps families decide.' : 'Takes about 2 minutes. Only the 5 fields with * are needed. Everything else is optional and helps families decide.'}</p>
+    <p class="hint">${S.me ? 'Fields with * are needed. Everything else helps families decide.' : 'You need to fill this to see other profiles. It takes about 2 minutes, and only the 5 fields with * are needed. You can hide or show your profile from Browse any time later, from My profile.'}</p>
     <form id="pf" class="form" style="margin-top:12px" novalidate>
       ${FIELDS.map(f => fieldHtml(f, cur?.[f.k])).join('')}
       <div class="sec">Photo</div>
@@ -809,7 +809,7 @@ function lockNote() {
 }
 async function vBrowse() {
   if (!S.user) {
-    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>Profiles are shown only to families who have added their own biodata. It is free.</p><div class="row">${knownHere() ? '<a class="btn gold" href="#login">Sign in</a><a class="btn ghost" href="#signup">Create account</a>' : '<a class="btn gold" href="#signup">Create account</a><a class="btn ghost" href="#login">Sign in</a>'}</div></div>`;
+    view.innerHTML = `<div class="narrow panel"><h2>Sign in to see profiles</h2><p>To see other profiles, every family first adds their own biodata. It is free and takes about 2 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><div class="row">${knownHere() ? '<a class="btn gold" href="#login">Sign in</a><a class="btn ghost" href="#signup">Create account</a>' : '<a class="btn gold" href="#signup">Create account</a><a class="btn ghost" href="#login">Sign in</a>'}</div></div>`;
     return;
   }
   view.innerHTML = '<p class="loading">Loading profiles…</p>';
@@ -817,7 +817,7 @@ async function vBrowse() {
   try { all = await api.browse(); }
   catch (x) {
     if (x.message !== 'noprofile') throw x;
-    view.innerHTML = `<div class="narrow panel"><h2>Add your biodata first</h2><p>Profiles are shown only to families who have added their own biodata. It takes a few minutes and is free.</p><a class="btn gold" href="#create">Add your biodata</a></div>`;
+    view.innerHTML = `<div class="narrow panel"><h2>Add your biodata first</h2><p>Filling your biodata is needed to see other profiles. It is free and takes about 2 minutes.</p><p class="hint">After it is approved, you can hide or show your profile from Browse any time, from My profile.</p><a class="btn gold" href="#create">Add your biodata</a></div>`;
     return;
   }
   const F = S.filters;
