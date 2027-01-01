@@ -14,6 +14,7 @@ const heightLabel = cm => { if (!cm) return ''; const n = Math.round(cm / 2.54);
 const PUB = ['created_for', 'gender', 'birth_year', 'height_cm', 'marital_status', 'religion', 'community', 'education', 'college', 'profession', 'income', 'city', 'state', 'native_place', 'family', 'about', 'preferences', 'partner', 'maslak', 'namaz', 'hijab_beard', 'quran', 'mother_tongue', 'brothers', 'sisters'];
 const DEEN = ['maslak', 'namaz', 'hijab_beard', 'quran', 'mother_tongue', 'brothers', 'sisters'];
 const PRIV = ['full_name', 'dob', 'phone', 'whatsapp', 'email', 'guardian_name', 'guardian_phone'];
+const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry', 'Outside India'];
 const FIELDS = [
   { sec: 'About the person' },
   { k: 'created_for', l: 'Profile is for', t: 'select', o: ['Self', 'Son', 'Daughter', 'Brother', 'Sister', 'Relative or friend'] },
@@ -32,7 +33,7 @@ const FIELDS = [
   { k: 'income', l: 'Income (optional)', hint: 'For example: 6 to 8 lakh a year' },
   { sec: 'Place and family' },
   { k: 'city', l: 'City now', req: 1 },
-  { k: 'state', l: 'State' },
+  { k: 'state', l: 'State', t: 'select', o: STATES },
   { k: 'native_place', l: 'Native place' },
   { k: 'family', l: 'Family', t: 'area', wide: 1 },
   { k: 'about', l: 'About', t: 'area', wide: 1 },
@@ -55,6 +56,8 @@ const FIELDS = [
 ];
 const COLLEGES = ['Jamia Millia Islamia', 'Aligarh Muslim University (AMU)', 'University of Delhi (DU)', 'Jamia Hamdard', 'Maulana Azad National Urdu University', 'Osmania University', 'Integral University', 'Other'];
 const LABEL = Object.fromEntries(FIELDS.filter(f => f.k).map(f => [f.k, f.l]));
+const LONG_KEYS = new Set(['family', 'about', 'preferences', 'native_place', 'college', 'profession']);
+const showLabel = k => String(LABEL[k] || k).replace(/\s*\((optional|if any)\)/i, '');
 
 // ---------------------------------------------------------------- images
 const loadImg = file => new Promise((res, rej) => {
@@ -848,11 +851,12 @@ function detailRows(p, keys) {
   return keys.map(k => {
     let v = p[k]; if (k === 'height_cm') v = heightLabel(v); if (k === 'gender') v = v === 'female' ? 'Bride' : v === 'male' ? 'Groom' : '';
     if (k === 'birth_year' && v) v = `${v} (age ${ageOf(p)})`;
-    return v ? `<dt>${esc(k === 'gender' ? 'Profile of' : LABEL[k] || k)}</dt><dd>${esc(v)}</dd>` : '';
+    const w = LONG_KEYS.has(k) ? ' class="wide"' : '';
+    return v ? `<dt${w}>${esc(k === 'gender' ? 'Profile of' : showLabel(k))}</dt><dd${w}>${esc(v)}</dd>` : '';
   }).join('');
 }
 function deenRows(p) {
-  const rows = DEEN.filter(k => p[k]).map(k => `<dt>${esc(LABEL[k] || k)}</dt><dd>${esc(p[k])}</dd>`);
+  const rows = DEEN.filter(k => p[k]).map(k => `<dt>${esc(showLabel(k))}</dt><dd>${esc(p[k])}</dd>`);
   return rows.length ? `<h3 style="margin:14px 0 6px">Deen and family</h3><dl>${rows.join('')}</dl>` : '';
 }
 function partnerRows(p) {
