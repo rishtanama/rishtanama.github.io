@@ -131,7 +131,7 @@ function seed() {
     ['Salman Pathan', 'male', 1997, 173, 'Hyderabad', 'Telangana', 'B.Sc', 'Own business', 'Muslim', 250],
   ];
   const db = { users: [{ id: 'admin', email: 'admin@demo', pw: 'demo1234' }],
-    admins: ['admin'], memberships: {}, profiles: {}, contacts: {}, photos: {}, verif: {}, cards: {}, payments: [], short: [], next_no: 9, interests: [], blocks: [], reports: [], views: [], session: null,
+    admins: ['admin'], memberships: {}, profiles: {}, contacts: {}, photos: {}, verif: {}, cards: {}, payments: [], short: [], next_no: 9, interests: [], blocks: [], reports: [], feedback: [], views: [], session: null,
     settings: { site_name: CFG.SITE_NAME || 'Rishtanama', price_inr: 200, plan_days: 0, paid_unlock: false, upi_id: 'yourname@upi', upi_name: 'Your name', daily_limits_on: true, daily_interest_limit: 10, daily_contact_limit: 10 } };
   const COL = ['Osmania University', 'University of Delhi (DU)', 'Jamia Millia Islamia', 'Jamia Hamdard', 'Aligarh Muslim University (AMU)', 'Aligarh Muslim University (AMU)', 'Jamia Millia Islamia', 'Maulana Azad National Urdu University'];
   S.forEach(([n, g, y, h, city, st, edu, job, rel, hue], i) => {
@@ -241,6 +241,7 @@ function makeDemo() {
     async myBlocks() { return db.blocks.filter(x => x.blocker === db.session).map(x => x.blocked); },
     async shortlist() { return db.short.filter(x => x.owner === db.session).map(x => x.target); },
     async toggleShort(id) { need(); const i = db.short.findIndex(x => x.owner === db.session && x.target === id); if (i >= 0) db.short.splice(i, 1); else db.short.push({ owner: db.session, target: id }); save(); return i < 0; },
+    async sendFeedback(kind, message) { need(); db.feedback = db.feedback || []; const today = new Date().toDateString(); if (db.feedback.filter(f => f.user_id === db.session && new Date(f.created_at).toDateString() === today).length >= 5) throw Error('You can send up to 5 suggestions a day. Please try again tomorrow.'); db.feedback.push({ id: 'f' + Date.now(), user_id: db.session, kind, message, status: 'open', created_at: new Date().toISOString() }); save(); },
     async report(id, reason) { need(); db.reports.push({ id: 'r' + Date.now(), reporter: db.session, target: id, reason, status: 'open', created_at: new Date().toISOString() }); save(); },
     async names(ids) { const o = {}; ids.forEach(i => { const p = db.profiles[i]; if (p) o[i] = { ...p, blurred: db.photos[i]?.blur || null }; }); return o; },
     async pay(utr) {
@@ -274,6 +275,8 @@ function makeDemo() {
       async paidCount() { return Object.values(db.memberships).filter(d => d === 'infinity' || new Date(d) > new Date()).length; },
       async reports() { return db.reports.map(r => ({ ...r, reporter_name: db.contacts[r.reporter]?.full_name || '', target_name: db.contacts[r.target]?.full_name || '', target_status: db.profiles[r.target]?.status || 'deleted' })); },
       async closeReport(rid) { const r = db.reports.find(x => x.id === rid); if (r) r.status = 'closed'; save(); },
+      async feedback() { return (db.feedback || []).slice().reverse().map(f => ({ ...f, sender_name: db.profiles[f.user_id]?.display_name || '', sender_no: db.profiles[f.user_id]?.profile_no })); },
+      async feedbackDone(fid) { const f = (db.feedback || []).find(x => x.id === fid); if (f) f.status = 'done'; save(); },
       async views() { return db.views.slice(-200).reverse().map(v => ({ ...v, viewer_name: db.contacts[v.viewer]?.full_name || '', target_name: db.contacts[v.target]?.full_name || '' })); },
     },
     async quick(role) { db.session = role; save(); },
@@ -362,6 +365,7 @@ async function makeLive() {
       return !has;
     },
     async report(id, reason) { ok(await sb.from('reports').insert({ target: id, reason })); },
+    async sendFeedback(kind, message) { ok(await sb.from('feedback').insert({ kind, message })); },
     async names(ids) {
       if (!ids.length) return {};
       const rows = ok(await sb.from('profiles').select('*').in('id', ids));
@@ -403,6 +407,12 @@ async function makeLive() {
         return rs.map(r => ({ ...r, reporter_name: cm[r.reporter] || '', target_name: cm[r.target] || '', target_status: pm[r.target] || 'deleted' }));
       },
       async closeReport(rid) { ok(await sb.from('reports').update({ status: 'closed' }).eq('id', rid)); },
+      async feedback() {
+        const fs = ok(await sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(300));
+        const ps = ok(await sb.from('profiles').select('id,display_name,profile_no')); const pm = Object.fromEntries(ps.map(p => [p.id, p]));
+        return fs.map(f => ({ ...f, sender_name: pm[f.user_id]?.display_name || '', sender_no: pm[f.user_id]?.profile_no }));
+      },
+      async feedbackDone(fid) { ok(await sb.from('feedback').update({ status: 'done' }).eq('id', fid)); },
       async views() {
         const vs = ok(await sb.from('contact_views').select('*').order('viewed_at', { ascending: false }).limit(200));
         const cs = ok(await sb.from('contacts').select('profile_id,full_name')); const cm = Object.fromEntries(cs.map(c => [c.profile_id, c.full_name]));
@@ -964,6 +974,31 @@ function openRules() {
   $('#sheet').hidden = false; $('#sheet-close').focus();
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rules]')) { e.preventDefault(); openRules(); } });
+const FB_KINDS = { suggestion: 'Suggestion', feature: 'New feature idea', problem: 'Something is not working', other: 'Other' };
+function openSuggest() {
+  const body = $('#sheet-body');
+  if (!S.user) {
+    body.innerHTML = `<h2 id="sheet-title">Send a suggestion</h2><p>Please sign in first, so we can keep this box free of spam.</p><div class="row"><a class="btn gold" href="#${knownHere() ? 'login' : 'signup'}" id="fb-signin">${knownHere() ? 'Sign in' : 'Create a free account'}</a></div>`;
+    $('#fb-signin').addEventListener('click', closeSheet);
+  } else {
+    body.innerHTML = `<h2 id="sheet-title">Send a suggestion</h2><p class="hint">Tell us what would make ${esc(S.settings.site_name || 'Rishtanama')} better for your family. Only the admin reads these.</p>
+      <form id="fb-form" class="form" style="grid-template-columns:1fr" novalidate>
+        <div><label for="fb-kind">What is it about?</label><select id="fb-kind">${Object.entries(FB_KINDS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+        <div><label for="fb-msg">Your message</label><textarea id="fb-msg" rows="5" maxlength="1000" placeholder="For example: please add a filter for ..."></textarea><p class="hint">Please don't write phone numbers here.</p></div>
+        <p class="err" id="fb-err"></p>
+        <button type="submit">Send</button>
+      </form>`;
+    $('#fb-form').onsubmit = async e => {
+      e.preventDefault(); const b = $('#fb-form button'); const msg = $('#fb-msg').value.trim();
+      if (msg.length < 3) { $('#fb-err').textContent = 'Please write a few words first.'; return; }
+      b.disabled = true; $('#fb-err').textContent = '';
+      try { await api.sendFeedback($('#fb-kind').value, msg); body.innerHTML = '<h2 id="sheet-title">Thank you!</h2><p>Your suggestion has reached us. We read every one.</p>'; }
+      catch (x) { $('#fb-err').textContent = /5 suggestions/.test(x.message || '') ? x.message : (x.message || 'Could not send. Please try again.'); b.disabled = false; }
+    };
+  }
+  $('#sheet').hidden = false; $('#sheet-close').focus();
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-suggest]')) { e.preventDefault(); openSuggest(); } });
 const closeSheet = () => { $('#sheet').hidden = true; };
 $('#sheet-close').onclick = closeSheet;
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
@@ -1039,11 +1074,12 @@ async function vMembership() {
 async function vAdmin() {
   if (!S.admin) { view.innerHTML = '<p>This page is for the site admin.</p>'; return; }
   view.innerHTML = '<p class="loading">Loading…</p>';
-  const [profiles, pays, paidCount, reps, views] = await Promise.all([api.admin.profiles(), api.admin.payments(), api.admin.paidCount(), api.admin.reports(), api.admin.views()]);
+  const [profiles, pays, paidCount, reps, views, fbs] = await Promise.all([api.admin.profiles(), api.admin.payments(), api.admin.paidCount(), api.admin.reports(), api.admin.views(), api.admin.feedback().catch(() => [])]);
+  const openFb = fbs.filter(f => f.status === 'open');
   const openReps = reps.filter(r => r.status === 'open');
   const pend = profiles.filter(p => p.status === 'pending'), pendPay = pays.filter(p => p.status === 'pending');
   const income = pays.filter(p => p.status === 'confirmed').reduce((a, p) => a + (p.amount_inr || 0), 0);
-  const tabs = [['review', `Profiles to check (${pend.length})`], ...(paidOn() || pays.length ? [['pay', `Payments (${pendPay.length})`]] : []), ['reports', `Reports (${openReps.length})`], ['log', 'Number log'], ['all', `All profiles (${profiles.length})`], ['set', 'Settings']];
+  const tabs = [['review', `Profiles to check (${pend.length})`], ...(paidOn() || pays.length ? [['pay', `Payments (${pendPay.length})`]] : []), ['reports', `Reports (${openReps.length})`], ['fb', `Suggestions (${openFb.length})`], ['log', 'Number log'], ['all', `All profiles (${profiles.length})`], ['set', 'Settings']];
   view.innerHTML = `<h2>Admin</h2>
     <div class="stats">
       <div class="stat"><b>${profiles.filter(p => p.status === 'approved').length}</b>approved profiles</div>
@@ -1080,6 +1116,11 @@ async function vAdmin() {
       <div class="row" style="justify-content:space-between"><b>${esc(r.target_name || 'Unknown')}</b><span class="badge ${esc(r.target_status)}">${esc(r.target_status)}</span></div>
       <p>${esc(r.reason)}</p><p class="hint">Reported by ${esc(r.reporter_name || 'a member')} · ${fmtDate(r.created_at)}</p>
       <div class="row">${r.target_status === 'approved' ? `<button class="small danger" data-down="${esc(r.target)}" data-rid="${esc(r.id)}">Take profile down</button>` : ''}<button class="small ghost" data-close="${esc(r.id)}">Close report</button></div></div>`).join('')}</div>` : '<p>No open reports.</p>';
+  } else if (S.tab === 'fb') {
+    box.innerHTML = openFb.length ? `<p class="hint">Suggestions and feature requests from members, newest first. Only you see these.</p><div class="list">${openFb.map(f => `<div class="panel" style="margin:0">
+      <div class="row" style="justify-content:space-between"><b>${esc(FB_KINDS[f.kind] || 'Suggestion')}</b><span class="hint">${fmtDate(f.created_at)}</span></div>
+      <p style="white-space:pre-wrap">${esc(f.message)}</p><p class="hint">From ${f.sender_name ? esc(f.sender_name) + (f.sender_no ? ' (RN' + (1000 + f.sender_no) + ')' : '') : 'a member with no biodata yet'}</p>
+      <div class="row"><button class="small ghost" data-fbdone="${esc(f.id)}">Mark as done</button></div></div>`).join('')}</div>` : '<p>No new suggestions.</p>';
   } else if (S.tab === 'log') {
     box.innerHTML = views.length ? `<p class="hint">Who opened whose phone number, newest first. If one member opens many numbers, check their profile.</p><div class="list">${views.map(v => `<div class="row" style="justify-content:space-between"><span><b>${esc(v.viewer_name || 'Member')}</b> opened ${esc(v.target_name || 'a profile')}</span><span class="hint">${fmtDate(v.viewed_at)}</span></div>`).join('')}</div>` : '<p>No numbers opened yet.</p>';
   } else if (S.tab === 'all') {
@@ -1115,6 +1156,7 @@ async function vAdmin() {
       else if (d.unver) await api.admin.setVerified(d.unver, false);
       else if (d.down) { await api.admin.setStatus(d.down, 'rejected', 'Taken down after a report'); await api.admin.closeReport(d.rid); }
       else if (d.close) await api.admin.closeReport(d.close);
+      else if (d.fbdone) await api.admin.feedbackDone(d.fbdone);
       else if (d.pay) await api.admin.decide(d.pay, true);
       else if (d.unpay) await api.admin.decide(d.unpay, false);
       else return;
@@ -1125,7 +1167,7 @@ async function vAdmin() {
 
 function vPrivacy() {
   view.innerHTML = `<div class="narrow" style="max-width:720px"><h2>Privacy</h2>
-  <p><b>What we keep:</b> the details and photo you add, your email, who you sent or accepted interests with, and whose number you opened${paidOn() ? ', and your payments' : ''}.</p>
+  <p><b>What we keep:</b> the details and photo you add, your email, who you sent or accepted interests with, and whose number you opened${paidOn() ? ', and your payments' : ''}. If you send a suggestion, only the admin reads it.</p>
   <p><b>Who sees what:</b> families who have added their own biodata see your details and a blurred photo. Your full name, phone numbers, date of birth and clear photo show only to a verified member whose interest you accept, or who accepts yours. The admin sees everything to check profiles and reports.</p>
   <p><b>Aadhaar (optional):</b> only for the verified badge. A masked Aadhaar, which shows only the last 4 digits, is better, but a normal card is fine. Only the admin can open it, and it is deleted as soon as it is checked.</p>
   <p><b>Your control:</b> you can edit, hide or delete your profile at any time from "My profile", and block anyone. Deleting removes your details, photo and Aadhaar.</p>

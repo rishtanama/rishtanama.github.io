@@ -503,3 +503,33 @@ create policy aadhaar_admin_read on storage.objects for select to authenticated
 revoke execute on function public.can_see_contact(uuid), public.decide_payment(uuid, boolean), public.get_contact(uuid), public.has_profile(), public.is_admin(), public.is_blocked(uuid, uuid), public.is_paid(), public.payments_guard(), public.profiles_guard(), public.respond_interest(uuid, boolean), public.send_interest(uuid), public.has_contact_text(text) from public, anon;
 revoke execute on function public.payments_guard(), public.profiles_guard() from authenticated;
 grant execute on function public.can_see_contact(uuid), public.decide_payment(uuid, boolean), public.get_contact(uuid), public.has_profile(), public.is_admin(), public.is_blocked(uuid, uuid), public.is_paid(), public.respond_interest(uuid, boolean), public.send_interest(uuid), public.has_contact_text(text) to authenticated;
+
+-- Suggestions box: members send, only the admin reads. Up to 5 a day per member.
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind text not null default 'suggestion' check (kind in ('suggestion','feature','problem','other')),
+  message text not null check (char_length(message) between 3 and 1000),
+  status text not null default 'open' check (status in ('open','done')),
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_user_time on public.feedback (user_id, created_at);
+alter table public.feedback enable row level security;
+create policy feedback_insert on public.feedback for insert to authenticated with check (user_id = auth.uid());
+create policy feedback_admin_read on public.feedback for select to authenticated using (public.is_admin());
+create policy feedback_admin_update on public.feedback for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy feedback_admin_delete on public.feedback for delete to authenticated using (public.is_admin());
+create or replace function public.feedback_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_admin() then return new; end if;
+  if tg_op = 'INSERT' then
+    if (select count(*) from public.feedback where user_id = auth.uid() and created_at > now() - interval '1 day') >= 5 then
+      raise exception 'You can send up to 5 suggestions a day. Please try again tomorrow.';
+    end if;
+    new.user_id := auth.uid(); new.status := 'open'; new.created_at := now();
+  end if;
+  return new;
+end $$;
+create trigger feedback_guard before insert on public.feedback for each row execute function public.feedback_guard();
+revoke execute on function public.feedback_guard() from public, anon, authenticated;
